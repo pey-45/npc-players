@@ -9,7 +9,8 @@
 			"com.pey.npcplayers.gametest.SmokeGameTest",
 			"com.pey.npcplayers.gametest.NpcSpawnGameTest",
 			"com.pey.npcplayers.gametest.NpcActionsGameTest",
-			"com.pey.npcplayers.gametest.NpcCommandGameTest"
+			"com.pey.npcplayers.gametest.NpcCommandGameTest",
+			"com.pey.npcplayers.gametest.NpcNetworkGameTest"
 		]
 	},
 	"depends": {

@@ -105,6 +105,10 @@ public final class NpcManager {
 		return MANAGERS.computeIfAbsent(server, NpcManager::new);
 	}
 
+	public MinecraftServer server() {
+		return this.server;
+	}
+
 	public NpcStore store() {
 		return this.store;
 	}

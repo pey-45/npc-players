@@ -163,6 +163,11 @@
   "npcplayers.command.online": "conectado",
   "npcplayers.command.offline": "desconectado",
   "npcplayers.npc.disconnected": "El NPC se ha desconectado.",
+  "npcplayers.inventory.title": "Inventario de %s",
+
+  "npcplayers.error.no_permission": "No tienes permiso para gestionar NPCs.",
+  "npcplayers.error.npc_offline": "El NPC no está conectado.",
+  "npcplayers.error.control": "La operación de control no es válida.",
 
   "npcplayers.error.npc_not_found": "Ese NPC no existe.",
   "npcplayers.error.npc_online": "Ese NPC ya está conectado.",
