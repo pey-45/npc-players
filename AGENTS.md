@@ -4,7 +4,7 @@ Mod de Fabric para Minecraft 26.3 que crea NPCs tratados como jugadores reales, 
 
 - Plan y arquitectura: `docs/PLAN.md`. Requisitos: `docs/REQUISITOS.md`. Pantallas: `docs/PANTALLAS.md`.
 - Compilar: `./gradlew build --console=plain` (usa el JDK 25 de `gradle.properties`; si la shell no lo encuentra, exporta
-  `JAVA_HOME=C:/Users/pey/.jdks/temurin-25`). Pruebas unitarias: `./gradlew test`. Pruebas dentro del juego: `./gradlew runGameTest --console=plain` (clases en `src/gametest/java`, registradas en `src/gametest/resources/fabric.mod.json`, entrada `fabric-gametest`).
+  `JAVA_HOME=C:/Users/pey/.jdks/temurin-25`). Pruebas unitarias: `./gradlew test`. Pruebas dentro del juego: `./gradlew runGameTest --console=plain`; capturas de las pantallas: `./gradlew runClientGameTest --console=plain` (salen en `build/screenshots/client`, tamaños lógicos 320, 427 y 640) (clases en `src/gametest/java`, registradas en `src/gametest/resources/fabric.mod.json`, entrada `fabric-gametest`).
 - Minecraft 26.3 NO está ofuscado: se usan los nombres oficiales de Mojang (`ServerPlayer`, `Level`, `BlockPos`,
   `Component`, `Identifier`…). NO uses nombres de yarn (`ServerPlayerEntity`, `World`, `Text`, `PlayerEntity`…).
   Tu conocimiento de la API puede estar desfasado: ANTES de usar una clase o método, búscalo en las fuentes locales:

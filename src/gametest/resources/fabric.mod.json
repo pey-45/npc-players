@@ -11,6 +11,9 @@
 			"com.pey.npcplayers.gametest.NpcActionsGameTest",
 			"com.pey.npcplayers.gametest.NpcCommandGameTest",
 			"com.pey.npcplayers.gametest.NpcNetworkGameTest"
+		],
+		"fabric-client-gametest": [
+			"com.pey.npcplayers.client.screen.NpcScreensClientGameTest"
 		]
 	},
 	"depends": {

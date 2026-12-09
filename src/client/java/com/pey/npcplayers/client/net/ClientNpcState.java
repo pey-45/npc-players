@@ -112,6 +112,21 @@ public final class ClientNpcState {
 		ClientNpcState.listener = listener;
 	}
 
+	/** Rellena el estado sin red para las capturas de las pruebas de cliente. */
+	public static void loadForTest(NpcListData data, @Nullable String detailJson, @Nullable TemplateView templateView,
+			@Nullable ImportPreviewView preview) {
+		list = data;
+		detailDefinitionJson = detailJson;
+		template = templateView;
+		importPreview = preview;
+		managerOpenReceived = true;
+		managerCanUse = data != null && data.isOp();
+		managerIsOp = data != null && data.isOp();
+		results.clear();
+		lastResult = null;
+		unavailableSteps = List.of();
+	}
+
 	static void notifyListener() {
 		Runnable current = listener;
 		if (current != null) {

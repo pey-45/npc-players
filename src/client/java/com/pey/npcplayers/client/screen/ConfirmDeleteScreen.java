@@ -3,6 +3,9 @@ package com.pey.npcplayers.client.screen;
 import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcSummary;
+import com.pey.npcplayers.client.screen.ui.UiColors;
+import com.pey.npcplayers.client.screen.ui.UiDraw;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,6 +16,9 @@ import net.minecraft.network.chat.Component;
 public final class ConfirmDeleteScreen extends NpcScreen {
 	private final NpcSummary summary;
 	private boolean openingInventory;
+	private int panelY;
+	private int innerX;
+	private int innerWidth;
 
 	public ConfirmDeleteScreen(Screen parent, NpcSummary summary) {
 		super(Component.translatable("npcplayers.screen.delete.title", summary.name()), parent);
@@ -20,23 +26,36 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	}
 
 	@Override
+	protected int backgroundColor() {
+		return UiColors.DIALOG_BACKGROUND;
+	}
+
+	@Override
 	protected void build() {
-		int center = this.width / 2;
-		int y = this.height - 34;
+		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 400, 300);
+		this.panelY = panel.y();
+		this.innerX = panel.x() + 12;
+		this.innerWidth = panel.width() - 24;
+		int footerY = panel.y() + panel.height() - 28;
+		// Botones alineados a la derecha y repartidos en el ancho disponible.
+		int count = this.summary.online() ? 3 : 2;
+		int buttonWidth = Math.min(120, UiLayout.buttonWidth(this.innerWidth, count, 4));
+		int startX = this.innerX + this.innerWidth - (buttonWidth * count + 4 * (count - 1));
+		int next = 0;
 		if (this.summary.online()) {
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.delete.open_inventory"),
 					button -> this.openInventory())
-					.bounds(center - 230, y, 150, 20)
+					.bounds(startX + (buttonWidth + 4) * next++, footerY, buttonWidth, 20)
 					.build());
 		}
 		this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.delete.confirm").withStyle(ChatFormatting.RED),
 				button -> this.delete())
-				.bounds(center - 70, y, 140, 20)
+				.bounds(startX + (buttonWidth + 4) * next++, footerY, buttonWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
 				button -> this.goBack())
-				.bounds(center + 80, y, 140, 20)
+				.bounds(startX + (buttonWidth + 4) * next, footerY, buttonWidth, 20)
 				.build());
 	}
 
@@ -69,25 +88,31 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 400, 300);
+		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		int center = this.width / 2;
-		int margin = Math.max(30, this.width / 6);
-		int width = this.width - margin * 2;
-		int y = 44;
-		graphics.centeredText(this.font, this.title, center, y, 0xFFFFFF);
-		y += 26;
-		graphics.textWithWordWrap(this.font, Component.translatable("npcplayers.screen.delete.message",
-				this.summary.stepCount()), margin, y, width, 0xDDDDDD);
-		y += 32;
+		graphics.text(this.font, this.title, this.innerX, this.panelY + 12, UiColors.TEXT);
+		int y = this.panelY + 32;
+		y = UiDraw.wrapped(graphics, this.font,
+				Component.translatable("npcplayers.screen.delete.message", this.summary.stepCount()),
+				this.innerX, y, this.innerWidth, UiColors.TEXT_SUBTITLE, 3) + 4;
 		if (this.summary.online() && "running".equals(this.summary.state())) {
-			graphics.textWithWordWrap(this.font, Component.translatable("npcplayers.screen.delete.running"),
-					margin, y, width, NpcScreenText.COLOR_PAUSED);
-			y += 24;
+			int height = Math.max(30, UiDraw.wrappedHeight(this.font,
+					Component.translatable("npcplayers.screen.delete.running"), this.innerWidth - 16) + 12);
+			UiDraw.notice(graphics, this.innerX, y, this.innerWidth, height, UiColors.WARN_BG, UiColors.WARN_BORDER);
+			UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.delete.running"),
+					this.innerX + 8, y + 7, this.innerWidth - 16, UiColors.WARN_TEXT, 3);
+			y += height + 4;
 		}
 		if (this.summary.occupiedSlots() > 0) {
-			graphics.textWithWordWrap(this.font, Component.translatable("npcplayers.screen.delete.inventory",
-					this.summary.occupiedSlots()), margin, y, width, NpcScreenText.COLOR_PAUSED);
+			int height = Math.max(30, UiDraw.wrappedHeight(this.font,
+					Component.translatable("npcplayers.screen.delete.inventory", this.summary.occupiedSlots()),
+					this.innerWidth - 16) + 12);
+			UiDraw.notice(graphics, this.innerX, y, this.innerWidth, height, UiColors.WARN_BG, UiColors.WARN_BORDER);
+			UiDraw.wrapped(graphics, this.font,
+					Component.translatable("npcplayers.screen.delete.inventory", this.summary.occupiedSlots()),
+					this.innerX + 8, y + 7, this.innerWidth - 16, UiColors.WARN_TEXT, 3);
 		}
-		this.drawGeneralError(graphics, margin, this.height - 62, width);
+		this.drawGeneralError(graphics, this.innerX, panel.y() + panel.height() - 48, this.innerWidth);
 	}
 }

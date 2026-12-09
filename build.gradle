@@ -52,7 +52,7 @@ fabricApi {
 		createSourceSet = true
 		modId = "npcplayers-gametest"
 		enableGameTests = true
-		enableClientGameTests = false
+		enableClientGameTests = true
 		eula = true
 	}
 }

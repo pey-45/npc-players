@@ -2,17 +2,29 @@ package com.pey.npcplayers.client.screen;
 
 import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.action.NpcAction;
+import com.pey.npcplayers.client.screen.ui.UiColors;
+import com.pey.npcplayers.client.screen.ui.UiDraw;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.Step;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.MultiLineTextWidget;
+import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.narration.NarratedElementType;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /** Rejilla para elegir la acción de un paso nuevo. */
 public final class AddStepScreen extends NpcScreen {
+	private static final int GAP = 8;
+
 	private final int addAfterIndex;
 	private final Consumer<Step> onChosen;
 
@@ -27,48 +39,146 @@ public final class AddStepScreen extends NpcScreen {
 		List<NpcAction> actions = ActionRegistry.all().stream()
 				.filter(action -> !"unrecorded".equals(action.id().getPath()))
 				.toList();
-		int margin = Math.max(20, this.width / 12);
-		int columns = this.width >= 560 ? 3 : 2;
-		int gap = 8;
-		int cardWidth = Math.max(120, (this.width - margin * 2 - gap * (columns - 1)) / columns);
-		int cardHeight = 46;
-		int startY = 62;
-		for (int i = 0; i < actions.size(); i++) {
-			NpcAction action = actions.get(i);
-			int column = i % columns;
-			int row = i / columns;
-			int x = margin + column * (cardWidth + gap);
-			int y = startY + row * (cardHeight + gap);
-			if (y + cardHeight > this.height - 40) {
-				break;
+		UiLayout.Area area = this.content(760);
+		int footerY = UiLayout.footerY(this.height);
+		int panelBottom = footerY - 6;
+		int listTop = area.y() + 4;
+		int listHeight = Math.max(60, panelBottom - listTop - 4);
+		int columns = UiLayout.columns(area.width() - 8, 170, 3);
+		int rows = Math.max(1, (actions.size() + columns - 1) / columns);
+		int cardGap = GAP;
+		int cardWidth = (area.width() - 16 - cardGap * (columns - 1)) / columns;
+		int cardHeight = Math.max(48, Math.min(72, (listHeight - 4 - cardGap * (rows - 1)) / rows));
+		int rowHeight = cardHeight + cardGap;
+
+		CardList list = new CardList(this.minecraft, area.width() - 4, listHeight, listTop, rowHeight);
+		list.updateSizeAndPosition(area.width() - 4, listHeight, area.x() + 2, listTop);
+		for (int row = 0; row < rows; row++) {
+			List<Card> cards = new ArrayList<>();
+			for (int column = 0; column < columns; column++) {
+				int index = row * columns + column;
+				if (index >= actions.size()) {
+					break;
+				}
+				cards.add(new Card(actions.get(index), cardWidth, cardHeight));
 			}
-			Component name = Component.translatable("npcplayers.action." + action.id().getPath());
-			this.addRenderableWidget(Button.builder(name, button -> this.choose(action))
-					.bounds(x, y, cardWidth, 20)
-					.build());
-			MultiLineTextWidget description = new MultiLineTextWidget(x + 2, y + 22,
-					Component.translatable("npcplayers.action." + action.id().getPath() + ".desc"), this.font)
-					.setMaxWidth(cardWidth - 4)
-					.setMaxRows(2);
-			this.addRenderableOnly(description);
+			list.addRow(new CardRow(cards));
 		}
+		this.addRenderableWidget(list);
+
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
 				button -> this.goBack())
-				.bounds((this.width - 120) / 2, this.height - 32, 120, 20)
+				.bounds(area.right() - 120, footerY, 120, 20)
 				.build());
 	}
 
 	private void choose(NpcAction action) {
-		this.minecraft.gui.setScreen(new StepParamsScreen(this.parent, action, action.defaultParams(), params -> {
+		this.minecraft.gui.setScreen(new StepParamsScreen(this, action, action.defaultParams(), params -> {
 			this.onChosen.accept(new Step(action.id(), params));
-		}));
+		}, this.parent, null));
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		UiLayout.Area area = this.content(760);
+		int footerY = UiLayout.footerY(this.height);
+		UiDraw.panel(graphics, area.x(), area.y(), area.width(), footerY - 6 - area.y());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.centeredText(this.font, this.title, this.width / 2, 18, 0xFFFFFF);
-		graphics.centeredText(this.font, Component.translatable("npcplayers.screen.addstep.after",
-				this.addAfterIndex + 1), this.width / 2, 38, NpcScreenText.COLOR_MUTED);
+		UiDraw.bigTitle(graphics, this.font, this.title, area.x(), 5, UiColors.TEXT);
+		Component subtitle = Component.translatable("npcplayers.screen.addstep.after", this.addAfterIndex + 1);
+		graphics.text(this.font, subtitle, area.right() - this.font.width(subtitle), 10, UiColors.TEXT_SECONDARY);
+	}
+
+	private final class CardList extends ContainerObjectSelectionList<CardRow> {
+		private CardList(Minecraft minecraft, int width, int height, int y, int itemHeight) {
+			super(minecraft, width, height, y, itemHeight);
+		}
+
+		private void addRow(CardRow row) {
+			this.addEntry(row);
+		}
+
+		@Override
+		protected void extractListBackground(GuiGraphicsExtractor graphics) {
+		}
+
+		@Override
+		protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		}
+
+		@Override
+		public int getRowWidth() {
+			return Math.max(120, this.getWidth() - 8);
+		}
+	}
+
+	private final class CardRow extends ContainerObjectSelectionList.Entry<CardRow> {
+		private final List<Card> cards;
+
+		private CardRow(List<Card> cards) {
+			this.cards = cards;
+		}
+
+		@Override
+		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+			int x = this.getContentX();
+			int y = this.getContentY() + 2;
+			for (Card card : this.cards) {
+				card.setX(x);
+				card.setY(y);
+				card.extractRenderState(graphics, mouseX, mouseY, a);
+				x += card.getWidth() + GAP;
+			}
+		}
+
+		@Override
+		public List<? extends GuiEventListener> children() {
+			return this.cards;
+		}
+
+		@Override
+		public List<? extends net.minecraft.client.gui.narration.NarratableEntry> narratables() {
+			return this.cards;
+		}
+	}
+
+	private final class Card extends AbstractWidget {
+		private final NpcAction action;
+		private final Component name;
+		private final Component description;
+
+		private Card(NpcAction action, int width, int height) {
+			super(0, 0, width, height, Component.translatable("npcplayers.action." + action.id().getPath()));
+			this.action = action;
+			this.name = Component.translatable("npcplayers.action." + action.id().getPath());
+			this.description = Component.translatable("npcplayers.action." + action.id().getPath() + ".desc");
+		}
+
+		@Override
+		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+			boolean hovered = this.isHovered();
+			graphics.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(),
+					hovered ? UiColors.OPTION_ON_BG : UiColors.ROW);
+			graphics.outline(this.getX(), this.getY(), this.getWidth(), this.getHeight(),
+					hovered ? UiColors.ROW_SELECTED_BORDER : UiColors.INPUT_BORDER);
+			graphics.text(AddStepScreen.this.font, this.name, this.getX() + 8, this.getY() + 8, UiColors.TEXT);
+			int lines = Math.max(1, (this.getHeight() - 28) / 9);
+			UiDraw.wrapped(graphics, AddStepScreen.this.font, this.description, this.getX() + 8, this.getY() + 24,
+					this.getWidth() - 16, UiColors.TEXT_SUBTITLE, lines);
+			if (hovered) {
+				graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND);
+			}
+		}
+
+		@Override
+		public void onClick(MouseButtonEvent event, boolean doubleClick) {
+			AddStepScreen.this.choose(this.action);
+		}
+
+		@Override
+		protected void updateWidgetNarration(NarrationElementOutput output) {
+			output.add(NarratedElementType.TITLE, this.name);
+			output.add(NarratedElementType.HINT, this.description);
+		}
 	}
 }

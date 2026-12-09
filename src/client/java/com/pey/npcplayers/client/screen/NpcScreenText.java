@@ -1,5 +1,6 @@
 package com.pey.npcplayers.client.screen;
 
+import com.pey.npcplayers.client.screen.ui.UiColors;
 import com.pey.npcplayers.model.NpcNames;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
@@ -7,12 +8,12 @@ import java.util.Locale;
 
 /** Textos y colores puros de las pantallas (sin widgets, para poder probarlos). */
 public final class NpcScreenText {
-	public static final int COLOR_ERROR = 0xFF5555;
-	public static final int COLOR_RUNNING = 0x55FF55;
-	public static final int COLOR_PAUSED = 0xFFAA00;
-	public static final int COLOR_ONLINE = 0x55AAFF;
-	public static final int COLOR_OFFLINE = 0xAAAAAA;
-	public static final int COLOR_MUTED = 0x909090;
+	public static final int COLOR_ERROR = UiColors.ERROR;
+	public static final int COLOR_RUNNING = UiColors.RUNNING;
+	public static final int COLOR_PAUSED = UiColors.PAUSED;
+	public static final int COLOR_ONLINE = UiColors.ONLINE;
+	public static final int COLOR_OFFLINE = UiColors.OFFLINE;
+	public static final int COLOR_MUTED = UiColors.TEXT_SECONDARY;
 
 	private NpcScreenText() {
 	}
@@ -102,6 +103,27 @@ public final class NpcScreenText {
 		}
 		return formatNumber(position.x()) + ", " + formatNumber(position.y()) + ", " + formatNumber(position.z())
 				+ " · " + position.dimension();
+	}
+
+	/** Posición con el nombre corto de la dimensión, para las filas de detalle. */
+	public static String formatPositionShort(SavedPosition position) {
+		if (position == null) {
+			return "";
+		}
+		return formatNumber(position.x()) + ", " + formatNumber(position.y()) + ", " + formatNumber(position.z())
+				+ " · " + shortDimension(position.dimension());
+	}
+
+	private static String shortDimension(String dimension) {
+		if (dimension == null) {
+			return "";
+		}
+		return switch (dimension) {
+			case "minecraft:overworld" -> "Overworld";
+			case "minecraft:the_nether" -> "Nether";
+			case "minecraft:the_end" -> "End";
+			default -> dimension.contains(":") ? dimension.substring(dimension.indexOf(':') + 1) : dimension;
+		};
 	}
 
 	/** Propone un nombre nuevo y válido cuando el de la plantilla ya existe. */

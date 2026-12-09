@@ -1,0 +1,119 @@
+package com.pey.npcplayers.client.screen.ui;
+
+import java.util.List;
+import java.util.Locale;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.util.FormattedCharSequence;
+
+/** Dibujo repetido de paneles, etiquetas y textos de las pantallas. */
+public final class UiDraw {
+	private UiDraw() {
+	}
+
+	/** Panel del diseño: relleno, borde de 1 px y bisel interior. */
+	public static void panel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
+		if (width <= 0 || height <= 0) {
+			return;
+		}
+		graphics.fill(x, y, x + width, y + height, UiColors.PANEL);
+		graphics.outline(x, y, width, height, UiColors.BORDER);
+		if (width > 2 && height > 2) {
+			graphics.fill(x + 1, y + 1, x + width - 1, y + 2, UiColors.BEVEL_LIGHT);
+			graphics.fill(x + 1, y + 1, x + 2, y + height - 1, UiColors.BEVEL_LIGHT);
+			graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, UiColors.BEVEL_DARK);
+			graphics.fill(x + width - 2, y + 1, x + width - 1, y + height - 1, UiColors.BEVEL_DARK);
+		}
+	}
+
+	public static void row(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {
+		graphics.fill(x, y, x + width, y + height, color);
+	}
+
+	public static void sectionLabel(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y) {
+		String upper = text.getString().toUpperCase(Locale.ROOT);
+		graphics.text(font, Component.literal(upper).withStyle(style -> style.withColor(UiColors.LABEL)), x, y,
+				UiColors.LABEL);
+	}
+
+	public static void sectionLabel(GuiGraphicsExtractor graphics, Font font, String text, int x, int y) {
+		sectionLabel(graphics, font, Component.literal(text), x, y);
+	}
+
+	public static void fieldLabel(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y) {
+		sectionLabel(graphics, font, text, x, y);
+	}
+
+	/** Dibuja un texto con salto de línea y devuelve la Y siguiente. */
+	public static int wrapped(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int color) {
+		return wrapped(graphics, font, text, x, y, width, color, Integer.MAX_VALUE);
+	}
+
+	/** Igual, limitando el número de líneas dibujadas. */
+	public static int wrapped(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width,
+			int color, int maxLines) {
+		List<FormattedCharSequence> lines = font.split(text, Math.max(1, width));
+		int drawn = 0;
+		for (FormattedCharSequence line : lines) {
+			if (drawn >= maxLines) {
+				break;
+			}
+			graphics.text(font, line, x, y, color);
+			y += 9;
+			drawn++;
+		}
+		return y;
+	}
+
+	public static int wrappedHeight(Font font, Component text, int width) {
+		return font.split(text, Math.max(1, width)).size() * 9;
+	}
+
+	public static String ellipsize(Font font, String text, int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		String ellipsis = "…";
+		int available = Math.max(0, width - font.width(ellipsis));
+		return font.plainSubstrByWidth(text, available) + ellipsis;
+	}
+
+	public static Component ellipsize(Font font, Component text, int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		String raw = text.getString();
+		String ellipsis = "…";
+		int available = Math.max(0, width - font.width(ellipsis));
+		MutableComponent cut = Component.literal(font.plainSubstrByWidth(raw, available));
+		return cut.append(Component.literal(ellipsis).withStyle(style -> style.withColor(UiColors.TEXT_SECONDARY)));
+	}
+
+	/** Título grande (escala 1,5) usado en las cabeceras. */
+	public static void bigTitle(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int color) {
+		graphics.pose().pushMatrix();
+		graphics.pose().translate(x, y);
+		graphics.pose().scale(1.5F, 1.5F);
+		graphics.text(font, text.copy().withStyle(style -> style.withColor(color)), 0, 0, color);
+		graphics.pose().popMatrix();
+	}
+
+	public static void bigCenteredTitle(GuiGraphicsExtractor graphics, Font font, Component text, int centerX, int y,
+			int color) {
+		int width = Math.round(font.width(text) * 1.5F);
+		bigTitle(graphics, font, text, centerX - width / 2, y, color);
+	}
+
+	public static void notice(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int background, int border) {
+		graphics.fill(x, y, x + width, y + height, background);
+		graphics.outline(x, y, width, height, border);
+	}
+
+	public static void chip(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y, int width, int height) {
+		graphics.fill(x, y, x + width, y + height, UiColors.CHIP_BG);
+		graphics.outline(x, y, width, height, UiColors.BORDER);
+		graphics.centeredText(font, text, x + width / 2, y + (height - 8) / 2, UiColors.PREFIX);
+	}
+}

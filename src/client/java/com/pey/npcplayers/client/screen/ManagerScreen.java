@@ -6,6 +6,9 @@ import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcListData;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcSummary;
+import com.pey.npcplayers.client.screen.ui.UiColors;
+import com.pey.npcplayers.client.screen.ui.UiDraw;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.store.NpcJson;
@@ -23,6 +26,8 @@ import org.jspecify.annotations.Nullable;
 
 /** Gestor de NPCs: lista a la izquierda y detalle del seleccionado a la derecha. */
 public final class ManagerScreen extends NpcScreen {
+	private int npcLabelY;
+	private int generalErrorY;
 	private static final int ROW_HEIGHT = 40;
 	private static final int GAP = 4;
 
@@ -92,111 +97,143 @@ public final class ManagerScreen extends NpcScreen {
 	}
 
 	private void buildFull(NpcListData data) {
-		this.listWidth = Math.min(310, Math.max(190, this.width * 42 / 100));
-		this.top = 48;
-		this.bottom = this.height - 34;
-		int listHeight = this.bottom - this.top;
-		this.detailX = 20 + this.listWidth + 16;
-		this.detailWidth = this.width - this.detailX - 20;
+		UiLayout.Area area = this.content(900);
+		int gap = 10;
+		this.listWidth = Math.max(190, Math.min(330, area.width() * 38 / 100));
+		this.top = area.y();
+		this.bottom = area.bottom();
+		this.detailX = area.x() + this.listWidth + gap;
+		this.detailWidth = area.width() - this.listWidth - gap;
 
-		this.listWidget = new NpcListWidget(this.minecraft, this.listWidth, listHeight, this.top, ROW_HEIGHT);
-		this.listWidget.updateSizeAndPosition(this.listWidth, listHeight, 20, this.top);
+		int listHeight = this.bottom - this.top;
+		this.listWidget = new NpcListWidget(this.minecraft, this.listWidth - 8, listHeight - 8, this.top + 4, ROW_HEIGHT);
+		this.listWidget.updateSizeAndPosition(this.listWidth - 8, listHeight - 8, area.x() + 4, this.top + 4);
 		this.addRenderableWidget(this.listWidget);
 
 		int spawnWidth = 110;
 		this.spawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.spawn"), button -> this.spawnSelected())
-				.bounds(this.detailX + this.detailWidth - spawnWidth, this.top + 2, spawnWidth, 20)
+				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, this.top + 12, spawnWidth, 20)
 				.build());
 		this.despawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.despawn"), button -> this.despawnSelected())
-				.bounds(this.detailX + this.detailWidth - spawnWidth, this.top + 2, spawnWidth, 20)
+				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, this.top + 12, spawnWidth, 20)
 				.build());
 
-		int runY = this.top + 96;
-		int runWidth = (this.detailWidth - GAP) / 2;
-		this.startButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.start"), button -> this.control("start"))
-				.bounds(this.detailX, runY, runWidth, 20)
-				.build());
-		this.pauseButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.pause"), button -> this.control("pause"))
-				.bounds(this.detailX + runWidth + GAP, runY, runWidth, 20)
-				.build());
-		this.resumeButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.resume"), button -> this.control("resume"))
-				.bounds(this.detailX, runY + 24, runWidth, 20)
-				.build());
-		this.cancelButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.cancel_run"), button -> this.control("cancel"))
-				.bounds(this.detailX + runWidth + GAP, runY + 24, runWidth, 20)
-				.build());
+		int innerX = this.detailX + 14;
+		int innerWidth = this.detailWidth - 28;
+		int runY = this.top + 107;
+		int runButtonWidth = UiLayout.buttonWidth(innerWidth, 4, GAP);
+		boolean runOneRow = runButtonWidth >= 64;
+		int runRowHeight = runOneRow ? 20 : 44;
+		if (runOneRow) {
+			this.startButton = this.runButton(innerX, runY, runButtonWidth, "start", "npcplayers.screen.manager.start");
+			this.pauseButton = this.runButton(innerX + runButtonWidth + GAP, runY, runButtonWidth, "pause",
+					"npcplayers.screen.manager.pause");
+			this.resumeButton = this.runButton(innerX + (runButtonWidth + GAP) * 2, runY, runButtonWidth, "resume",
+					"npcplayers.screen.manager.resume");
+			this.cancelButton = this.runButton(innerX + (runButtonWidth + GAP) * 3, runY, runButtonWidth, "cancel",
+					"npcplayers.screen.manager.cancel_run.short");
+		} else {
+			int half = UiLayout.buttonWidth(innerWidth, 2, GAP);
+			this.startButton = this.runButton(innerX, runY, half, "start", "npcplayers.screen.manager.start");
+			this.pauseButton = this.runButton(innerX + half + GAP, runY, half, "pause",
+					"npcplayers.screen.manager.pause");
+			this.resumeButton = this.runButton(innerX, runY + 24, half, "resume",
+					"npcplayers.screen.manager.resume");
+			this.cancelButton = this.runButton(innerX + half + GAP, runY + 24, half, "cancel",
+					"npcplayers.screen.manager.cancel_run.short");
+		}
 
-		int npcY = this.top + 162;
-		int npcWidth = (this.detailWidth - GAP * 2) / 3;
-		this.editButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.edit"), button -> this.editSelected())
-				.bounds(this.detailX, npcY, npcWidth, 20)
-				.build());
-		this.sequenceButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.sequence"), button -> this.sequenceSelected())
-				.bounds(this.detailX + npcWidth + GAP, npcY, npcWidth, 20)
-				.build());
-		this.inventoryButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.inventory"), button -> this.inventorySelected())
-				.bounds(this.detailX + (npcWidth + GAP) * 2, npcY, npcWidth, 20)
-				.build());
-		this.duplicateButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.duplicate"), button -> this.duplicateSelected())
-				.bounds(this.detailX, npcY + 24, npcWidth, 20)
-				.build());
-		this.exportButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.export"), button -> this.exportSelected())
-				.bounds(this.detailX + npcWidth + GAP, npcY + 24, npcWidth, 20)
-				.build());
-		this.deleteButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.delete").withStyle(ChatFormatting.RED),
-				button -> this.deleteSelected())
-				.bounds(this.detailX + (npcWidth + GAP) * 2, npcY + 24, npcWidth, 20)
-				.build());
+		int npcY = runY + runRowHeight + 21;
+		int npcColumns = innerWidth >= 250 ? 3 : 2;
+		this.npcLabelY = npcY - 13;
+		this.generalErrorY = npcY + (npcColumns == 3 ? 2 : 3) * 24 + 2;
+		int npcWidth = UiLayout.buttonWidth(innerWidth, npcColumns, GAP);
+		if (npcColumns == 3) {
+			this.editButton = this.npcButton(innerX, npcY, npcWidth, 0, "npcplayers.screen.manager.edit", this::editSelected);
+			this.sequenceButton = this.npcButton(innerX, npcY, npcWidth, 1, "npcplayers.screen.manager.sequence",
+					this::sequenceSelected);
+			this.inventoryButton = this.npcButton(innerX, npcY, npcWidth, 2, "npcplayers.screen.manager.inventory",
+					this::inventorySelected);
+			this.duplicateButton = this.npcButton(innerX, npcY + 24, npcWidth, 0,
+					"npcplayers.screen.manager.duplicate", this::duplicateSelected);
+			this.exportButton = this.npcButton(innerX, npcY + 24, npcWidth, 1, "npcplayers.screen.manager.export",
+					this::exportSelected);
+			this.deleteButton = this.npcButton(innerX, npcY + 24, npcWidth, 2, "npcplayers.screen.manager.delete",
+					this::deleteSelected);
+		} else {
+			this.editButton = this.npcButton(innerX, npcY, npcWidth, 0, "npcplayers.screen.manager.edit", this::editSelected);
+			this.sequenceButton = this.npcButton(innerX, npcY, npcWidth, 1, "npcplayers.screen.manager.sequence",
+					this::sequenceSelected);
+			this.inventoryButton = this.npcButton(innerX, npcY + 24, npcWidth, 0,
+					"npcplayers.screen.manager.inventory", this::inventorySelected);
+			this.duplicateButton = this.npcButton(innerX, npcY + 24, npcWidth, 1,
+					"npcplayers.screen.manager.duplicate", this::duplicateSelected);
+			this.exportButton = this.npcButton(innerX, npcY + 48, npcWidth, 0,
+					"npcplayers.screen.manager.export", this::exportSelected);
+			this.deleteButton = this.npcButton(innerX, npcY + 48, npcWidth, 1,
+					"npcplayers.screen.manager.delete", this::deleteSelected);
+		}
 
-		int footerY = this.height - 28;
-		int footerWidth = Math.min(100, (this.width - 56) / 4);
+		int footerY = UiLayout.footerY(this.height);
+		int footerWidth = Math.min(130, Math.max(70, (area.width() - 18) / 4));
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.new"),
 				button -> this.minecraft.gui.setScreen(new NpcEditScreen(this, null)))
-				.bounds(20, footerY, footerWidth, 20)
+				.bounds(area.x(), footerY, footerWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.import"),
 				button -> this.minecraft.gui.setScreen(new ImportScreen(this)))
-				.bounds(20 + footerWidth + 6, footerY, footerWidth, 20)
+				.bounds(area.x() + footerWidth + 6, footerY, footerWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.config"),
 				button -> this.minecraft.gui.setScreen(new ConfigScreen(this)))
-				.bounds(this.width - 20 - footerWidth * 2 - 6, footerY, footerWidth, 20)
+				.bounds(area.right() - footerWidth * 2 - 6, footerY, footerWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.onClose())
-				.bounds(this.width - 20 - footerWidth, footerY, footerWidth, 20)
+				.bounds(area.right() - footerWidth, footerY, footerWidth, 20)
 				.build());
 
 		this.refreshList(data);
 		this.updateButtons(data);
 	}
 
+	private Button runButton(int x, int y, int width, String op, String key) {
+		return this.addRenderableWidget(Button.builder(Component.translatable(key), button -> this.control(op))
+				.bounds(x, y, width, 20)
+				.build());
+	}
+
+	private Button npcButton(int x, int y, int width, int column, String key, Runnable action) {
+		return this.addRenderableWidget(Button.builder(Component.translatable(key), button -> action.run())
+				.bounds(x + column * (width + GAP), y, width, 20)
+				.build());
+	}
+
 	private void buildEmpty() {
-		int buttonWidth = 150;
-		int center = this.width / 2;
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.create_first"),
+		UiLayout.Area area = this.content(620);
+		int center = area.x() + area.width() / 2;
+		int iconY = area.y() + Math.max(20, area.height() / 3 - 20);
+		int buttonWidth = Math.min(150, (area.width() - 8) / 2);
+		int buttonY = iconY + 112;
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.new"),
 				button -> this.minecraft.gui.setScreen(new NpcEditScreen(this, null)))
-				.bounds(center - buttonWidth - 4, this.height / 2 + 24, buttonWidth, 20)
+				.bounds(center - buttonWidth - 4, buttonY, buttonWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.import_template"),
 				button -> this.minecraft.gui.setScreen(new ImportScreen(this)))
-				.bounds(center + 4, this.height / 2 + 24, buttonWidth, 20)
+				.bounds(center + 4, buttonY, buttonWidth, 20)
+				.build());
+		int footerY = UiLayout.footerY(this.height);
+		int footerWidth = Math.min(120, (area.width() - 6) / 2);
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.config"),
+				button -> this.minecraft.gui.setScreen(new ConfigScreen(this)))
+				.bounds(area.right() - footerWidth * 2 - 6, footerY, footerWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.onClose())
-				.bounds(center - 60, this.height - 42, 120, 20)
+				.bounds(area.right() - footerWidth, footerY, footerWidth, 20)
 				.build());
 	}
 
@@ -432,11 +469,21 @@ public final class ManagerScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		UiLayout.Area area = ClientNpcState.list() != null && !ClientNpcState.list().npcs().isEmpty()
+				? this.content(900) : this.content(620);
+		boolean hasData = ClientNpcState.list() != null && !ClientNpcState.list().npcs().isEmpty();
+		if (hasData) {
+			UiDraw.panel(graphics, area.x(), area.y(), this.listWidth, area.height());
+			UiDraw.panel(graphics, this.detailX, this.top, this.detailWidth, area.height());
+		} else {
+			UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
+		}
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		NpcListData data = ClientNpcState.list();
-		graphics.text(this.font, this.title, 20, 14, 0xFFFFFF);
 		if (data == null || data.npcs().isEmpty()) {
-			this.drawEmpty(graphics);
+			this.drawHeader(graphics, this.title,
+					Component.translatable("npcplayers.screen.manager.empty_count"));
+			this.drawEmpty(graphics, area);
 			return;
 		}
 		int online = 0;
@@ -445,32 +492,44 @@ public final class ManagerScreen extends NpcScreen {
 				online++;
 			}
 		}
-		graphics.text(this.font, Component.translatable("npcplayers.screen.manager.summary",
-				data.npcs().size(), online), 20, 28, NpcScreenText.COLOR_MUTED);
+		UiDraw.bigTitle(graphics, this.font, this.title, area.x(), 5, UiColors.TEXT);
+		Component summaryText = Component.translatable("npcplayers.screen.manager.summary",
+				data.npcs().size(), online);
+		graphics.text(this.font, summaryText, area.right() - this.font.width(summaryText), 10,
+				UiColors.TEXT_SECONDARY);
 		this.drawDetail(graphics, data);
 	}
 
-	private void drawEmpty(GuiGraphicsExtractor graphics) {
-		int center = this.width / 2;
-		graphics.centeredText(this.font, Component.translatable("npcplayers.screen.manager.empty"),
-				center, this.height / 2 - 40, 0xFFFFFF);
-		graphics.centeredText(this.font, Component.translatable("npcplayers.screen.manager.empty_hint"),
-				center, this.height / 2 - 20, 0xDDDDDD);
+	private void drawEmpty(GuiGraphicsExtractor graphics, UiLayout.Area area) {
+		int center = area.x() + area.width() / 2;
+		int iconY = area.y() + Math.max(20, area.height() / 3 - 20);
+		graphics.fill(center - 14, iconY, center + 14, iconY + 26, 0xFF5D636E);
+		graphics.fill(center - 8, iconY + 7, center - 3, iconY + 12, UiColors.BACKGROUND);
+		graphics.fill(center + 3, iconY + 7, center + 8, iconY + 12, UiColors.BACKGROUND);
+		graphics.fill(center - 18, iconY + 32, center + 18, iconY + 44, 0xFF5D636E);
+		UiDraw.bigCenteredTitle(graphics, this.font, Component.translatable("npcplayers.screen.manager.empty"),
+				center, iconY + 54, UiColors.TEXT);
+		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.manager.empty_hint"),
+				center - Math.min(210, area.width() / 2), iconY + 78, Math.min(420, area.width() - 40),
+				UiColors.TEXT_SECONDARY, 3);
 	}
 
 	private void drawDetail(GuiGraphicsExtractor graphics, NpcListData data) {
 		NpcSummary summary = this.selected(data);
 		if (summary == null) {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.manager.no_selection"),
-					this.detailX, this.top + 8, NpcScreenText.COLOR_MUTED);
+					this.detailX + 14, this.top + 14, UiColors.TEXT_SECONDARY);
 			return;
 		}
-		int x = this.detailX;
-		int y = this.top + 2;
-		ChatFormatting color = parseColor(this.color);
+		int x = this.detailX + 14;
+		int y = this.top + 10;
+		int innerWidth = this.detailWidth - 28;
+		ChatFormatting format = parseColor(this.color);
 		MutableComponent name = Component.literal(this.prefix + " " + summary.name())
-				.withStyle(color == null ? ChatFormatting.WHITE : color);
-		graphics.text(this.font, name, x, y, 0xFFFFFF);
+				.withStyle(format == null ? ChatFormatting.WHITE : format);
+		UiDraw.bigTitle(graphics, this.font,
+				UiDraw.ellipsize(this.font, name, Math.max(60, (int) ((innerWidth - 130) / 1.5F))),
+				x, y, UiColors.TEXT);
 
 		Component repeat = repeatText(summary.repeat(), summary.times());
 		String stateKey = NpcScreenText.detailStatusKey(summary.online(), summary.state());
@@ -483,30 +542,33 @@ public final class ManagerScreen extends NpcScreen {
 		} else {
 			status = Component.translatable(stateKey);
 		}
-		graphics.text(this.font, status, x, y + 16, NpcScreenText.stateColor(summary.online(), summary.state()));
+		graphics.text(this.font, UiDraw.ellipsize(this.font, status, innerWidth), x, this.top + 34,
+				NpcScreenText.stateColor(summary.online(), summary.state()));
 
+		int infoY = this.top + 46;
+		int column = innerWidth / 2;
+		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.position"),
+				x, infoY);
+		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.sequence"),
+				x + column, infoY);
 		Component position = summary.position() == null
 				? Component.translatable("npcplayers.screen.manager.detail.no_position")
-				: Component.translatable("npcplayers.screen.manager.detail.position",
-						NpcScreenText.formatPosition(summary.position()));
-		graphics.text(this.font, position, x, y + 32, 0xDDDDDD);
-		graphics.text(this.font, Component.translatable("npcplayers.screen.manager.detail.sequence",
-				summary.stepCount(), repeat), x, y + 44, 0xDDDDDD);
-		if (summary.online() && summary.occupiedSlots() >= 0) {
-			graphics.text(this.font, Component.translatable("npcplayers.screen.manager.detail.slots",
-					summary.occupiedSlots()), x, y + 56, 0xDDDDDD);
-		}
+				: Component.literal(NpcScreenText.formatPositionShort(summary.position()));
+		graphics.text(this.font, UiDraw.ellipsize(this.font, position, column - 12), x, infoY + 11, UiColors.TEXT);
+		graphics.text(this.font,
+				UiDraw.ellipsize(this.font, Component.translatable("npcplayers.screen.manager.detail.sequence_value",
+						summary.stepCount(), repeat), column - 12), x + column, infoY + 11, UiColors.TEXT);
+
 		if (!summary.error().isEmpty()) {
-			graphics.textWithWordWrap(this.font,
-					Component.translatable("npcplayers.screen.manager.detail.error",
-							Component.translatable(summary.error())),
-					x, y + 68, this.detailWidth, NpcScreenText.COLOR_ERROR);
+			Component error = Component.translatable("npcplayers.screen.manager.detail.error",
+					Component.translatable(summary.error()));
+			UiDraw.wrapped(graphics, this.font, error, x, this.top + 70, innerWidth, UiColors.ERROR, 2);
 		}
-		graphics.text(this.font, Component.translatable("npcplayers.screen.manager.section.run"),
-				x, this.top + 84, 0xFFFFFF);
-		graphics.text(this.font, Component.translatable("npcplayers.screen.manager.section.npc"),
-				x, this.top + 150, 0xFFFFFF);
-		this.drawGeneralError(graphics, x, this.top + 210, this.detailWidth);
+		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.run"),
+				x, this.top + 94);
+		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.npc"),
+				x, this.npcLabelY);
+		this.drawGeneralError(graphics, x, this.generalErrorY, innerWidth);
 	}
 
 	private static Component repeatText(String repeat, int times) {
@@ -558,6 +620,15 @@ public final class ManagerScreen extends NpcScreen {
 		}
 
 		@Override
+		protected void extractListBackground(GuiGraphicsExtractor graphics) {
+			// El panel lo pinta la pantalla.
+		}
+
+		@Override
+		protected void extractListSeparators(GuiGraphicsExtractor graphics) {
+		}
+
+		@Override
 		public void setSelected(@Nullable NpcEntry entry) {
 			super.setSelected(entry);
 			if (entry != null) {
@@ -567,7 +638,7 @@ public final class ManagerScreen extends NpcScreen {
 
 		@Override
 		public int getRowWidth() {
-			return Math.max(120, this.getWidth() - 14);
+			return Math.max(120, this.getWidth() - 10);
 		}
 	}
 
@@ -580,16 +651,33 @@ public final class ManagerScreen extends NpcScreen {
 
 		@Override
 		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
-			int x = this.getContentX() + 4;
-			int y = this.getContentY() + 3;
-			ChatFormatting color = parseColor(ManagerScreen.this.color);
-			graphics.text(ManagerScreen.this.font,
-					Component.literal(ManagerScreen.this.prefix + " " + this.summary.name())
-							.withStyle(color == null ? ChatFormatting.WHITE : color),
-					x, y, 0xFFFFFF);
+			int x = this.getContentX();
+			int y = this.getContentY();
+			int width = this.getContentWidth();
+			int height = this.getContentHeight();
+			boolean selected = this == listWidget.getSelected();
+			graphics.fill(x, y, x + width, y + height, selected ? UiColors.ROW_SELECTED : UiColors.ROW);
+			if (selected) {
+				graphics.outline(x, y, width, height, UiColors.ROW_SELECTED_BORDER);
+			} else if (hovered) {
+				graphics.fill(x, y, x + width, y + height, UiColors.ROW_HOVER);
+			}
+
+			ChatFormatting format = parseColor(ManagerScreen.this.color);
+			boolean offline = !this.summary.online();
+			MutableComponent name = Component.literal(ManagerScreen.this.prefix + " ").withStyle(style ->
+					style.withColor(UiColors.PREFIX));
+			name.append(Component.literal(this.summary.name()).withStyle(offline ? ChatFormatting.GRAY
+					: format == null ? ChatFormatting.WHITE : format));
+
 			Component state = Component.translatable(NpcScreenText.stateKey(this.summary.online(), this.summary.state()));
-			graphics.text(ManagerScreen.this.font, state, x, y + 13,
+			int stateWidth = ManagerScreen.this.font.width(state);
+			int nameWidth = Math.max(40, width - 20 - stateWidth - 8);
+			graphics.text(ManagerScreen.this.font, UiDraw.ellipsize(ManagerScreen.this.font, name, nameWidth),
+					x + 8, y + 7, UiColors.TEXT);
+			graphics.text(ManagerScreen.this.font, state, x + width - 8 - stateWidth, y + 7,
 					NpcScreenText.stateColor(this.summary.online(), this.summary.state()));
+
 			Component subtitle;
 			if ("running".equals(this.summary.state()) && this.summary.online()) {
 				String step = this.summary.stepSummary().isEmpty() ? ""
@@ -602,7 +690,8 @@ public final class ManagerScreen extends NpcScreen {
 			} else {
 				subtitle = Component.translatable(NpcScreenText.subtitleKey(this.summary.online(), this.summary.state()));
 			}
-			graphics.text(ManagerScreen.this.font, subtitle, x, y + 23, NpcScreenText.COLOR_MUTED);
+			graphics.text(ManagerScreen.this.font, UiDraw.ellipsize(ManagerScreen.this.font, subtitle, width - 16),
+					x + 8, y + 23, selected ? UiColors.TEXT_SUBTITLE : UiColors.TEXT_SECONDARY);
 		}
 
 		@Override

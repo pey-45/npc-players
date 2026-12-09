@@ -1,5 +1,8 @@
 package com.pey.npcplayers.client.screen;
 
+import com.pey.npcplayers.client.screen.ui.UiColors;
+import com.pey.npcplayers.client.screen.ui.UiDraw;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
@@ -11,21 +14,34 @@ public final class NoPermissionScreen extends NpcScreen {
 	}
 
 	@Override
+	protected int backgroundColor() {
+		return UiColors.DIALOG_BACKGROUND;
+	}
+
+	@Override
 	protected void build() {
-		int buttonWidth = 120;
+		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 460, 190);
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.onClose())
-				.bounds((this.width - buttonWidth) / 2, this.height - 42, buttonWidth, 20)
+				.bounds(panel.right() - 128, panel.y() + panel.height() - 28, 120, 20)
 				.build());
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 460, 190);
+		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		int margin = Math.max(24, this.width / 6);
-		int textWidth = this.width - margin * 2;
-		graphics.centeredText(this.font, this.title, this.width / 2, this.height / 3 - 10, 0xFFFFFF);
-		graphics.textWithWordWrap(this.font, Component.translatable("npcplayers.screen.no_permission.message"),
-				margin, this.height / 3 + 12, textWidth, 0xDDDDDD);
+		int x = panel.x() + 16;
+		int y = panel.y() + 16;
+		// Icono de aviso del diseño.
+		graphics.fill(x + 8, y, x + 16, y + 2, UiColors.PAUSED);
+		graphics.fill(x + 6, y + 4, x + 8, y + 12, UiColors.PAUSED);
+		graphics.fill(x + 16, y + 4, x + 18, y + 12, UiColors.PAUSED);
+		graphics.fill(x + 4, y + 14, x + 20, y + 26, UiColors.PAUSED);
+		graphics.fill(x + 11, y + 17, x + 13, y + 23, UiColors.PANEL);
+		graphics.text(this.font, this.title, x + 28, y + 6, UiColors.TEXT);
+		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.no_permission.message"), x,
+				y + 38, panel.width() - 32, UiColors.TEXT_SUBTITLE, 4);
 	}
 }

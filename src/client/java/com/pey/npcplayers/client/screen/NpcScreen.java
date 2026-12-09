@@ -2,6 +2,9 @@ package com.pey.npcplayers.client.screen;
 
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.ResultView;
+import com.pey.npcplayers.client.screen.ui.UiColors;
+import com.pey.npcplayers.client.screen.ui.UiDraw;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.FieldError;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +41,32 @@ public abstract class NpcScreen extends Screen {
 	@Override
 	public void removed() {
 		ClientNpcState.setListener(null);
+	}
+
+	@Override
+	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		graphics.fill(0, 0, this.width, this.height, this.backgroundColor());
+	}
+
+	/** Color de fondo; los diálogos usan el tono más oscuro del diseño. */
+	protected int backgroundColor() {
+		return UiColors.BACKGROUND;
+	}
+
+	protected UiLayout.Area content() {
+		return UiLayout.content(this.width, this.height);
+	}
+
+	protected UiLayout.Area content(int maxWidth) {
+		return UiLayout.content(this.width, this.height, maxWidth);
+	}
+
+	protected void drawHeader(GuiGraphicsExtractor graphics, Component title, @Nullable Component summary) {
+		UiLayout.Area area = this.content();
+		UiDraw.bigTitle(graphics, this.font, title, area.x(), 8, UiColors.TEXT);
+		if (summary != null) {
+			graphics.text(this.font, summary, area.right() - this.font.width(summary), 12, UiColors.TEXT_SECONDARY);
+		}
 	}
 
 	@Override
@@ -122,9 +151,5 @@ public abstract class NpcScreen extends Screen {
 		if (this.generalError != null) {
 			graphics.textWithWordWrap(this.font, this.generalError, x, y, width, NpcScreenText.COLOR_ERROR);
 		}
-	}
-
-	protected void drawTitle(GuiGraphicsExtractor graphics) {
-		graphics.centeredText(this.font, this.title, this.width / 2, 14, 0xFFFFFF);
 	}
 }
