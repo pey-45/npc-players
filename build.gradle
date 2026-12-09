@@ -46,3 +46,13 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
+
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = "npcplayers-gametest"
+		enableGameTests = true
+		enableClientGameTests = false
+		eula = true
+	}
+}

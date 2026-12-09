@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "npcplayers-gametest",
+	"version": "1.0.0",
+	"name": "NPC Players GameTests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.pey.npcplayers.gametest.SmokeGameTest"
+		]
+	},
+	"depends": {
+		"npcplayers": "*"
+	}
+}
