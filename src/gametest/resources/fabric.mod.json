@@ -6,7 +6,8 @@
 	"environment": "*",
 	"entrypoints": {
 		"fabric-gametest": [
-			"com.pey.npcplayers.gametest.SmokeGameTest"
+			"com.pey.npcplayers.gametest.SmokeGameTest",
+			"com.pey.npcplayers.gametest.NpcSpawnGameTest"
 		]
 	},
 	"depends": {

@@ -1,0 +1,311 @@
+package com.pey.npcplayers.npc;
+
+import com.mojang.authlib.GameProfile;
+import com.pey.npcplayers.model.NpcDefinition;
+import com.pey.npcplayers.model.NpcNames;
+import com.pey.npcplayers.model.SavedPosition;
+import com.pey.npcplayers.store.ModConfig;
+import com.pey.npcplayers.store.NpcStore;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueInput;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Gestiona los NPC de un servidor: definiciones guardadas y jugadores falsos conectados. */
+public final class NpcManager {
+	private static final Logger LOGGER = LoggerFactory.getLogger("npcplayers");
+	private static final Map<MinecraftServer, NpcManager> MANAGERS = new HashMap<>();
+
+	private final MinecraftServer server;
+	private final NpcStore store;
+	private final NpcTeam team;
+	private final Path storePath;
+	private final Path configPath;
+	private ModConfig config;
+
+	private NpcManager(MinecraftServer server) {
+		this.server = server;
+		this.storePath = server.getWorldPath(LevelResource.ROOT).resolve("npcplayers").resolve("npcs.json");
+		this.configPath = FabricLoader.getInstance().getConfigDir().resolve("npcplayers.json");
+		this.store = new NpcStore();
+		this.store.load(this.storePath);
+		this.config = ModConfig.load(this.configPath);
+		this.team = new NpcTeam(server);
+		this.team.refresh(this.config);
+	}
+
+	/** Registra los eventos de ciclo de vida e inicio de sesión. */
+	public static void init() {
+		ServerLifecycleEvents.SERVER_STARTED.register(NpcManager::get);
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			NpcManager manager = MANAGERS.remove(server);
+			if (manager != null) {
+				manager.saveStore();
+			}
+		});
+		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+			ServerPlayer player = handler.player;
+			if (player instanceof NpcPlayer) {
+				return;
+			}
+			NpcManager manager = get(server);
+			if (manager.online(player.getPlainTextName()) != null) {
+				manager.despawn(player.getPlainTextName());
+			}
+		});
+	}
+
+	public static NpcManager get(MinecraftServer server) {
+		return MANAGERS.computeIfAbsent(server, NpcManager::new);
+	}
+
+	public NpcStore store() {
+		return this.store;
+	}
+
+	public ModConfig config() {
+		return this.config;
+	}
+
+	public void setConfig(ModConfig config) {
+		this.config = config;
+		this.team.refresh(config);
+		try {
+			config.save(this.configPath);
+		} catch (IOException e) {
+			LOGGER.warn("No se pudo guardar {}", this.configPath, e);
+		}
+	}
+
+	public SpawnResult spawn(String name, @Nullable SavedPosition at) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return SpawnResult.error("npcplayers.error.npc_not_found");
+		}
+		if (online(definition.name()) != null) {
+			return SpawnResult.error("npcplayers.error.npc_online");
+		}
+		if (realPlayerOnline(definition.name())) {
+			return SpawnResult.error("npcplayers.error.name_in_use");
+		}
+		if (this.server.getPlayerList().getPlayerCount() >= this.server.getPlayerList().getMaxPlayers()) {
+			return SpawnResult.error("npcplayers.error.server_full");
+		}
+
+		SavedPosition position = at != null ? at : definition.position();
+		if (position == null) {
+			return SpawnResult.error("npcplayers.error.no_position");
+		}
+		Identifier dimensionId = Identifier.tryParse(position.dimension());
+		ResourceKey<Level> dimension = dimensionId == null ? null : ResourceKey.create(Registries.DIMENSION, dimensionId);
+		ServerLevel level = dimension == null ? null : this.server.getLevel(dimension);
+		if (level == null) {
+			return SpawnResult.error("npcplayers.error.dimension_missing");
+		}
+
+		GameProfile profile = new GameProfile(UUIDUtil.createOfflinePlayerUUID(definition.name()), definition.name());
+		NpcPlayer npc = new NpcPlayer(this.server, level, profile, ClientInformation.createDefault());
+		npc.fixStartingPosition = () -> npc.applyStartingPosition(position.x(), position.y(), position.z(), position.yaw(), position.pitch());
+		this.server.getPlayerList().placeNewPlayer(
+				new NpcConnection(PacketFlow.SERVERBOUND),
+				npc,
+				new CommonListenerCookie(profile, 0, npc.clientInformation(), false)
+		);
+
+		loadPlayerData(npc);
+		npc.stopRiding();
+		npc.teleportTo(level, position.x(), position.y(), position.z(), Set.of(), position.yaw(), position.pitch(), true);
+		npc.setHealth(npc.getMaxHealth());
+		npc.revive();
+		AttributeInstance stepHeight = npc.getAttribute(Attributes.STEP_HEIGHT);
+		if (stepHeight != null) {
+			stepHeight.setBaseValue(0.6F);
+		}
+		npc.setGameMode(GameType.SURVIVAL);
+		npc.getFoodData().setFoodLevel(20);
+		npc.getFoodData().setSaturation(5.0F);
+		this.team.add(npc.getPlainTextName());
+		LOGGER.info("NPC {} apareció en {} ({})", npc.getPlainTextName(), level.dimension().identifier(), position);
+		return SpawnResult.ok(npc);
+	}
+
+	public boolean despawn(String name) {
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return false;
+		}
+		this.team.remove(npc.getPlainTextName());
+		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
+			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
+				npc.connection.onDisconnect(new DisconnectionDetails(Component.translatable("npcplayers.npc.disconnected")));
+			}
+		}));
+		return true;
+	}
+
+	/** Desconexión iniciada por el propio listener del NPC (inactividad o sesión duplicada). */
+	void disconnect(NpcPlayer npc, DisconnectionDetails details) {
+		this.team.remove(npc.getPlainTextName());
+		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
+			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
+				npc.connection.onDisconnect(details);
+			}
+		}));
+	}
+
+	public @Nullable NpcPlayer online(String name) {
+		if (name == null) {
+			return null;
+		}
+		for (ServerPlayer player : this.server.getPlayerList().getPlayers()) {
+			if (player instanceof NpcPlayer npc && npc.getPlainTextName().equalsIgnoreCase(name)) {
+				return npc;
+			}
+		}
+		return null;
+	}
+
+	public boolean isNpc(ServerPlayer player) {
+		return player instanceof NpcPlayer;
+	}
+
+	public @Nullable String create(NpcDefinition definition) {
+		String error = validateName(definition.name(), null);
+		if (error != null) {
+			return error;
+		}
+		this.store.put(definition);
+		saveStore();
+		return null;
+	}
+
+	public @Nullable String update(String oldName, NpcDefinition definition) {
+		NpcDefinition old = this.store.get(oldName);
+		if (old == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		String error = validateName(definition.name(), old.name());
+		if (error != null) {
+			return error;
+		}
+		this.store.remove(old.name());
+		this.store.put(definition);
+		saveStore();
+		if (!old.name().equals(definition.name()) && online(old.name()) != null) {
+			despawn(old.name());
+		}
+		return null;
+	}
+
+	public @Nullable String delete(String name) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		if (realPlayerOnline(definition.name())) {
+			return "npcplayers.error.name_in_use";
+		}
+		UUID uuid = UUIDUtil.createOfflinePlayerUUID(definition.name());
+		boolean wasOnline = online(definition.name()) != null;
+		if (wasOnline) {
+			despawn(definition.name());
+		}
+		this.store.remove(definition.name());
+		saveStore();
+		Runnable removeData = () -> deletePlayerData(uuid);
+		if (wasOnline) {
+			this.server.schedule(new TickTask(this.server.getTickCount() + 2, removeData));
+		} else {
+			removeData.run();
+		}
+		return null;
+	}
+
+	/** Comprueba formato y que el nombre no esté usado por otro NPC ni por un jugador real. */
+	private @Nullable String validateName(String newName, @Nullable String allowedOldName) {
+		if (!NpcNames.isValidFormat(newName)) {
+			return "npcplayers.error.name_format";
+		}
+		NpcDefinition existing = this.store.get(newName);
+		if (existing != null && (allowedOldName == null || !existing.name().equalsIgnoreCase(allowedOldName))) {
+			return "npcplayers.error.name_already_exists";
+		}
+		if (realPlayerOnline(newName)) {
+			return "npcplayers.error.name_in_use";
+		}
+		return null;
+	}
+
+	private boolean realPlayerOnline(String name) {
+		for (ServerPlayer player : this.server.getPlayerList().getPlayers()) {
+			if (!(player instanceof NpcPlayer) && player.getPlainTextName().equalsIgnoreCase(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private void deletePlayerData(UUID uuid) {
+		Path directory = this.server.getWorldPath(LevelResource.PLAYER_DATA_DIR);
+		for (String suffix : new String[] {".dat", ".dat_old"}) {
+			try {
+				Files.deleteIfExists(directory.resolve(uuid + suffix));
+			} catch (IOException e) {
+				LOGGER.warn("No se pudo borrar el playerdata de {} ({})", uuid, suffix, e);
+			}
+		}
+	}
+
+	private void saveStore() {
+		try {
+			this.store.save(this.storePath);
+		} catch (IOException e) {
+			LOGGER.warn("No se pudo guardar {}", this.storePath, e);
+		}
+	}
+
+	/** Carga la playerdata guardada como hace Carpet. */
+	private void loadPlayerData(NpcPlayer player) {
+		try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(player.problemPath(), LOGGER)) {
+			Optional<CompoundTag> optional = this.server.getPlayerList().loadPlayerData(player.nameAndId());
+			optional.ifPresent(tag -> {
+				ValueInput input = TagValueInput.create(reporter, player.registryAccess(), tag);
+				player.load(input);
+				player.loadAndSpawnEnderPearls(input);
+				player.loadAndSpawnParentVehicle(input);
+			});
+		}
+	}
+}

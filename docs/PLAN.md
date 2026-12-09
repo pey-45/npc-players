@@ -162,7 +162,7 @@ está deshabilitado.
   4. `SpawnDialogScreen` — posición guardada o la mía; aviso de servidor lleno.
   5. `ConfirmDeleteScreen` — aviso de inventario y de NPC en marcha, botón «Abrir inventario».
   6. `SequenceEditorScreen` — lista de pasos con editar/subir/bajar/quitar, selector Repetir (Una vez/N veces/Siempre),
-     Añadir paso, Grabar (fase 8), Guardar/Cancelar. En marcha: solo lectura con el paso actual resaltado.
+     Añadir paso, Guardar/Cancelar (el botón Grabar no se añade hasta que se haga la fase de grabación). En marcha: solo lectura con el paso actual resaltado.
   7. `AddStepScreen` — rejilla con las 7 acciones (más las registradas por otros mods).
   8. `StepParamsScreen` — formulario genérico por acción: cada `NpcAction` integrada aporta un descriptor de campos
      (`ParamField`: texto, número, entero, enum, bool, coordenadas con botón «mi posición»).
@@ -193,7 +193,7 @@ Cada fase la implementa un subagente; el orquestador revisa el diff, compila, pr
 | 4 | Comandos completos (R22) y permisos (R25), configuración | `build` + gametest de permisos |
 | 5 | Red, sincronización, inventario como cofre (R20) | `build` + revisión |
 | 6 | Cliente: atajo y todas las pantallas | `build` + prueba manual con `runClient` |
-| 7 | Grabación (R29) | `build` + prueba manual |
+| 7 | Grabación (R29) — APLAZADA: no implementar hasta que se pida | — |
 
 Fuera de alcance: persistencia de NPCs entre reinicios, skins, pathfinding, condiciones y disparadores (ideas descartadas).
 
