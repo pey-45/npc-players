@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "npcplayers",
+	"version": "${version}",
+	"name": "NPC Players",
+	"description": "NPCs que el servidor trata como jugadores reales, con secuencias de acciones configurables desde el juego.",
+	"authors": ["pey"],
+	"license": "All-Rights-Reserved",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["com.pey.npcplayers.NpcPlayersMod"],
+		"client": ["com.pey.npcplayers.client.NpcPlayersClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
