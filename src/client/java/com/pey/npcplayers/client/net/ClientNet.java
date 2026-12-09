@@ -1,5 +1,7 @@
 package com.pey.npcplayers.client.net;
 
+import com.pey.npcplayers.client.screen.ManagerScreen;
+import com.pey.npcplayers.client.screen.NoPermissionScreen;
 import com.pey.npcplayers.net.CloseManagerC2S;
 import com.pey.npcplayers.net.ControlC2S;
 import com.pey.npcplayers.net.DeleteNpcC2S;
@@ -22,9 +24,11 @@ import com.pey.npcplayers.net.SpawnNpcC2S;
 import com.pey.npcplayers.net.TemplateS2C;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import org.jspecify.annotations.Nullable;
 
-/** Receptores S2C y envíos tipados C2S. Sin pantallas todavía. */
+/** Receptores S2C y envíos tipados C2S. */
 public final class ClientNet {
 	private ClientNet() {
 	}
@@ -33,6 +37,11 @@ public final class ClientNet {
 		ClientPlayNetworking.registerGlobalReceiver(ManagerOpenS2C.TYPE, (payload, context) -> {
 			ClientNpcState.setManagerOpen(payload.canUse(), payload.isOp());
 			ClientNpcState.notifyListener();
+			Minecraft minecraft = context.client();
+			Screen current = minecraft.gui.screen();
+			if (current == null || (!(current instanceof ManagerScreen) && !(current instanceof NoPermissionScreen))) {
+				minecraft.gui.setScreen(payload.canUse() ? new ManagerScreen() : new NoPermissionScreen());
+			}
 		});
 		ClientPlayNetworking.registerGlobalReceiver(NpcListS2C.TYPE, (payload, context) -> {
 			ClientNpcState.setListJson(payload.json());

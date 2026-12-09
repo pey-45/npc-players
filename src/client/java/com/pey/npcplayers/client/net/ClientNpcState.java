@@ -95,6 +95,19 @@ public final class ClientNpcState {
 		return importPreview;
 	}
 
+	public static void clearDetail() {
+		detailDefinitionJson = null;
+		unavailableSteps = List.of();
+	}
+
+	public static void clearTemplate() {
+		template = null;
+	}
+
+	public static void clearImportPreview() {
+		importPreview = null;
+	}
+
 	public static void setListener(@Nullable Runnable listener) {
 		ClientNpcState.listener = listener;
 	}
