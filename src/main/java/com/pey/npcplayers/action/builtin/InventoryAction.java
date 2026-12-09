@@ -5,9 +5,16 @@ import com.pey.npcplayers.action.ActionContext;
 import com.pey.npcplayers.action.NpcAction;
 import com.pey.npcplayers.action.ParamField;
 import com.pey.npcplayers.action.StepResult;
+import com.pey.npcplayers.npc.NpcPlayer;
 import java.util.List;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.Equippable;
 import org.jspecify.annotations.Nullable;
 
 public final class InventoryAction implements NpcAction {
@@ -65,6 +72,47 @@ public final class InventoryAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return StepResult.failed("npcplayers.error.not_implemented");
+		NpcPlayer npc = ctx.npc();
+		String op = Params.getString(params, "op", "select_slot");
+		int slot = Params.getInt(params, "slot", 1);
+		switch (op) {
+			case "select_slot" -> npc.getInventory().setSelectedSlot(slot - 1);
+			case "swap_hands" -> {
+				ItemStack main = npc.getItemInHand(InteractionHand.MAIN_HAND);
+				ItemStack off = npc.getItemInHand(InteractionHand.OFF_HAND);
+				npc.setItemInHand(InteractionHand.OFF_HAND, main);
+				npc.setItemInHand(InteractionHand.MAIN_HAND, off);
+			}
+			case "drop" -> npc.drop(Params.getBool(params, "stack", false));
+			case "equip" -> {
+				StepResult result = equip(npc, slot);
+				if (result != null) {
+					return result;
+				}
+			}
+			default -> {
+				return StepResult.failed("npcplayers.error.inventory.op");
+			}
+		}
+		npc.resetLastActionTime();
+		return StepResult.DONE;
+	}
+
+	/** Mueve el objeto de la ranura del inventario a su hueco de armadura. */
+	private static @Nullable StepResult equip(NpcPlayer npc, int slot) {
+		Inventory inventory = npc.getInventory();
+		ItemStack stack = inventory.getItem(slot);
+		if (stack.isEmpty()) {
+			return StepResult.failed("npcplayers.error.run.not_equippable");
+		}
+		Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+		if (equippable == null || !equippable.slot().isArmor()) {
+			return StepResult.failed("npcplayers.error.run.not_equippable");
+		}
+		EquipmentSlot equipmentSlot = equippable.slot();
+		ItemStack previous = npc.getItemBySlot(equipmentSlot);
+		npc.setItemSlot(equipmentSlot, stack.copy());
+		inventory.setItem(slot, previous);
+		return null;
 	}
 }

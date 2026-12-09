@@ -1,6 +1,7 @@
 package com.pey.npcplayers.npc;
 
 import com.mojang.authlib.GameProfile;
+import com.pey.npcplayers.run.NpcInput;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
@@ -12,12 +13,18 @@ public class NpcPlayer extends ServerPlayer {
 	/** Se ejecuta en placeNewPlayer para fijar la posición antes de usar el nivel. */
 	public Runnable fixStartingPosition = () -> {
 	};
+	private final NpcInput input;
 
 	/** Solo NpcManager crea instancias (mismo paquete). */
 	NpcPlayer(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation information) {
 		super(server, level, profile, information);
+		this.input = new NpcInput(this);
 		// Todas las capas del modelo visibles.
 		this.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7f);
+	}
+
+	public NpcInput input() {
+		return this.input;
 	}
 
 	public void revive() {
@@ -39,6 +46,7 @@ public class NpcPlayer extends ServerPlayer {
 			this.connection.resetPosition();
 			this.level().getChunkSource().move(this);
 		}
+		this.input.apply();
 		try {
 			super.tick();
 			this.doTick();

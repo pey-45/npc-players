@@ -5,9 +5,16 @@ import com.pey.npcplayers.action.ActionContext;
 import com.pey.npcplayers.action.NpcAction;
 import com.pey.npcplayers.action.ParamField;
 import com.pey.npcplayers.action.StepResult;
+import com.pey.npcplayers.npc.NpcPlayer;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 public final class LookAction implements NpcAction {
@@ -88,6 +95,65 @@ public final class LookAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return StepResult.failed("npcplayers.error.not_implemented");
+		String target = Params.getString(params, "target", "angle");
+		switch (target) {
+			case "block" -> ctx.input().lookAt(Vec3.atCenterOf(new BlockPos(
+					Params.getInt(params, "x", 0),
+					Params.getInt(params, "y", 0),
+					Params.getInt(params, "z", 0))));
+			case "entity" -> {
+				Entity entity = nearestEntity(ctx.npc(), Params.getString(params, "entityType", "minecraft:cow"));
+				if (entity == null) {
+					return StepResult.failed("npcplayers.error.run.no_entity");
+				}
+				ctx.input().lookAt(entity.getEyePosition());
+			}
+			case "nearest_player" -> {
+				ServerPlayer player = nearestPlayer(ctx.npc());
+				if (player == null) {
+					return StepResult.failed("npcplayers.error.run.no_player");
+				}
+				ctx.input().lookAt(player.getEyePosition());
+			}
+			default -> ctx.input().look(
+					(float) Params.getDouble(params, "yaw", 0.0),
+					(float) Params.getDouble(params, "pitch", 0.0));
+		}
+		return StepResult.DONE;
+	}
+
+	private static @Nullable Entity nearestEntity(NpcPlayer npc, String entityType) {
+		Identifier id = Identifier.tryParse(entityType);
+		EntityType<?> type = id == null ? null : BuiltInRegistries.ENTITY_TYPE.getValue(id);
+		if (type == null) {
+			return null;
+		}
+		Entity nearest = null;
+		double best = 32.0 * 32.0;
+		for (Entity entity : npc.level().getEntitiesOfClass(Entity.class, npc.getBoundingBox().inflate(32.0),
+				entity -> entity.getType() == type && entity != npc && entity.isAlive())) {
+			double distance = npc.distanceToSqr(entity);
+			if (distance < best) {
+				best = distance;
+				nearest = entity;
+			}
+		}
+		return nearest;
+	}
+
+	private static @Nullable ServerPlayer nearestPlayer(NpcPlayer npc) {
+		ServerPlayer nearest = null;
+		double best = 64.0 * 64.0;
+		for (ServerPlayer player : npc.level().getServer().getPlayerList().getPlayers()) {
+			if (player instanceof NpcPlayer || player == npc || player.level() != npc.level() || player.isSpectator()) {
+				continue;
+			}
+			double distance = npc.distanceToSqr(player);
+			if (distance < best) {
+				best = distance;
+				nearest = player;
+			}
+		}
+		return nearest;
 	}
 }

@@ -20,7 +20,6 @@ import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -232,18 +231,6 @@ class BuiltinActionsTest {
 		ParamField mode = fields.stream().filter(field -> field.key().equals("mode")).findFirst().orElseThrow();
 		assertEquals(ParamField.Type.ENUM, mode.type());
 		assertEquals(List.of("blocks", "coordinate"), mode.options());
-	}
-
-	@Test
-	void ticksAreNotImplementedYet() {
-		TestActions.ensureRegistered();
-		for (NpcAction action : List.of(new MoveAction(), new LookAction(), new ClickAction(), new BlockAction(),
-				new InventoryAction(), new WaitAction(), new ChatAction(), new UnrecordedAction())) {
-			StepResult result = action.tick(null, action.defaultParams());
-			assertTrue(result.isFailed());
-			assertEquals("npcplayers.error.not_implemented", result.errorKey());
-			assertFalse(result.isRunning());
-		}
 	}
 
 	@Test

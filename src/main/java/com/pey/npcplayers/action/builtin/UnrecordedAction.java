@@ -45,6 +45,6 @@ public final class UnrecordedAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return StepResult.failed("npcplayers.error.not_implemented");
+		return StepResult.DONE;
 	}
 }

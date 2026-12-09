@@ -48,6 +48,6 @@ public final class WaitAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return StepResult.failed("npcplayers.error.not_implemented");
+		return ctx.ticksInStep() >= Params.getInt(params, "ticks", 20) ? StepResult.DONE : StepResult.RUNNING;
 	}
 }

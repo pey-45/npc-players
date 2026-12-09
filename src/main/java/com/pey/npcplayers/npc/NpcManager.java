@@ -3,18 +3,23 @@ package com.pey.npcplayers.npc;
 import com.mojang.authlib.GameProfile;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcNames;
+import com.pey.npcplayers.model.NpcRunState;
 import com.pey.npcplayers.model.SavedPosition;
+import com.pey.npcplayers.model.Sequence;
+import com.pey.npcplayers.run.SequenceRunner;
 import com.pey.npcplayers.store.ModConfig;
 import com.pey.npcplayers.store.NpcStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.UUIDUtil;
@@ -51,6 +56,7 @@ public final class NpcManager {
 	private final MinecraftServer server;
 	private final NpcStore store;
 	private final NpcTeam team;
+	private final Map<UUID, SequenceRunner> runners = new HashMap<>();
 	private final Path storePath;
 	private final Path configPath;
 	private ModConfig config;
@@ -73,6 +79,12 @@ public final class NpcManager {
 			NpcManager manager = MANAGERS.remove(server);
 			if (manager != null) {
 				manager.saveStore();
+			}
+		});
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			NpcManager manager = MANAGERS.get(server);
+			if (manager != null) {
+				manager.tick();
 			}
 		});
 		ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -156,6 +168,7 @@ public final class NpcManager {
 		npc.setGameMode(GameType.SURVIVAL);
 		npc.getFoodData().setFoodLevel(20);
 		npc.getFoodData().setSaturation(5.0F);
+		this.runners.put(npc.getUUID(), new SequenceRunner(npc));
 		this.team.add(npc.getPlainTextName());
 		LOGGER.info("NPC {} apareció en {} ({})", npc.getPlainTextName(), level.dimension().identifier(), position);
 		return SpawnResult.ok(npc);
@@ -166,6 +179,7 @@ public final class NpcManager {
 		if (npc == null) {
 			return false;
 		}
+		this.cancelRunner(npc);
 		this.team.remove(npc.getPlainTextName());
 		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
 			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
@@ -177,6 +191,7 @@ public final class NpcManager {
 
 	/** Desconexión iniciada por el propio listener del NPC (inactividad o sesión duplicada). */
 	void disconnect(NpcPlayer npc, DisconnectionDetails details) {
+		this.cancelRunner(npc);
 		this.team.remove(npc.getPlainTextName());
 		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
 			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
@@ -199,6 +214,74 @@ public final class NpcManager {
 
 	public boolean isNpc(ServerPlayer player) {
 		return player instanceof NpcPlayer;
+	}
+
+	/** Avanza un tick todos los runners conectados. */
+	void tick() {
+		for (SequenceRunner runner : List.copyOf(this.runners.values())) {
+			runner.tick();
+		}
+	}
+
+	public @Nullable SequenceRunner runner(@Nullable String name) {
+		NpcPlayer npc = online(name);
+		return npc == null ? null : this.runners.get(npc.getUUID());
+	}
+
+	public @Nullable SequenceRunner runner(NpcPlayer npc) {
+		return this.runners.get(npc.getUUID());
+	}
+
+	public @Nullable String startRun(String name) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return "npcplayers.error.npc_not_online";
+		}
+		SequenceRunner runner = runnerFor(npc);
+		if (runner.state() == NpcRunState.RUNNING) {
+			return "npcplayers.error.run.already_running";
+		}
+		return runner.start(definition.sequence() == null ? Sequence.empty() : definition.sequence());
+	}
+
+	public @Nullable String pauseRun(String name) {
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return "npcplayers.error.npc_not_online";
+		}
+		return runnerFor(npc).pause() ? null : "npcplayers.error.run.not_running";
+	}
+
+	public @Nullable String resumeRun(String name) {
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return "npcplayers.error.npc_not_online";
+		}
+		return runnerFor(npc).resume() ? null : "npcplayers.error.run.not_paused";
+	}
+
+	public @Nullable String cancelRun(String name) {
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return "npcplayers.error.npc_not_online";
+		}
+		runnerFor(npc).cancel();
+		return null;
+	}
+
+	private SequenceRunner runnerFor(NpcPlayer npc) {
+		return this.runners.computeIfAbsent(npc.getUUID(), id -> new SequenceRunner(npc));
+	}
+
+	private void cancelRunner(NpcPlayer npc) {
+		SequenceRunner runner = this.runners.remove(npc.getUUID());
+		if (runner != null) {
+			runner.cancel();
+		}
 	}
 
 	public @Nullable String create(NpcDefinition definition) {

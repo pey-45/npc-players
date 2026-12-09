@@ -5,8 +5,11 @@ import com.pey.npcplayers.action.ActionContext;
 import com.pey.npcplayers.action.NpcAction;
 import com.pey.npcplayers.action.ParamField;
 import com.pey.npcplayers.action.StepResult;
+import com.pey.npcplayers.npc.NpcPlayer;
 import java.util.List;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
@@ -58,6 +61,15 @@ public final class ChatAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return StepResult.failed("npcplayers.error.not_implemented");
+		NpcPlayer npc = ctx.npc();
+		String text = Params.getString(params, "text", "");
+		if (Params.getString(params, "kind", "message").equals("command")) {
+			npc.level().getServer().getCommands().performPrefixedCommand(npc.createCommandSourceStack(), text);
+		} else {
+			PlayerChatMessage message = PlayerChatMessage.unsigned(npc.getUUID(), text);
+			npc.level().getServer().getPlayerList().broadcastChatMessage(
+					message, npc, ChatType.bind(ChatType.CHAT, npc));
+		}
+		return StepResult.DONE;
 	}
 }
