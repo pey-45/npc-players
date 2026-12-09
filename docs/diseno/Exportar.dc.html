@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Exportar plantilla</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#121418;font-family:Inter,sans-serif;color:#eceef1;display:flex;align-items:center;justify-content:center">
+  <div class="panel" style="width:600px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Exportar a <span style="color:#7fd4ff">[NPC]</span> Granjero</h1>
+    <p style="margin:0;font-size:13px;color:#c3c7ce;line-height:1.5">Copia este texto y pásalo a quien quieras. Incluye el nombre, la posición guardada, la repetición y los 8 pasos. No incluye el inventario.</p>
+    <label for="tpl" style="position:absolute;left:-9999px">Plantilla</label>
+    <textarea id="tpl" readonly style="height:150px;resize:none;background:#121418;border:2px solid #4a4f59;color:#d6dbe2;font:12px/1.5 'JetBrains Mono',monospace;padding:10px;box-sizing:border-box;width:100%">npcplantilla:v1:eyJub21icmUiOiJHcmFuamVybyIsInBvc2ljaW9uIjpbMTIwLjUsNjQsLTM0MC41LDkwLDAsIm92ZXJ3b3JsZCJdLCJyZXBldGlyIjoic2llbXByZSIsInBhc29zIjpbeyJ0aXBvIjoibW92ZXJzZSIsImhhc3RhIjpbMTI0LDY0LC0zNDBdfSx7InRpcG8iOiJtaXJhciIsImJsb3F1ZSI6WzEyNCw2MywtMzQxXX0seyJ0aXBvIjoicm9tcGVyIn0sLi4uXX0=</textarea>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:13px;color:#7be36a;font-weight:600">✓ Copiado al portapapeles</span>
+      <div style="display:flex;gap:8px"><button class="btn">Cerrar</button><button class="btn ok">Copiar</button></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

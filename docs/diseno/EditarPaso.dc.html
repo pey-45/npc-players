@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Parámetros de un paso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 12px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn.sel{background:#2f5f99;box-shadow:inset 2px 2px 0 #4a7fc0,inset -2px -2px 0 #22476f}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.field{background:#121418;border:2px solid #4a4f59;color:#f2f2f2;font:14px Inter,sans-serif;height:36px;padding:0 10px;box-sizing:border-box;width:100%}
+.lbl{font:600 11px Inter,sans-serif;color:#a9adb5;text-transform:uppercase;letter-spacing:.06em}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#121418;font-family:Inter,sans-serif;color:#eceef1;padding:24px;display:flex;gap:24px;align-items:center;justify-content:center">
+  <div class="panel" style="width:430px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Paso 7 · Moverse</h1>
+    <div class="f"><span class="lbl">Destino</span><div style="display:flex;gap:6px"><button class="btn sel" aria-pressed="true">N bloques</button><button class="btn">Coordenada</button></div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+      <div class="f"><label class="lbl" for="b">Bloques</label><input id="b" class="field" value="6"></div>
+      <div class="f"><label class="lbl" for="dir">Dirección</label><select id="dir" class="field"><option>Este</option><option>Hacia donde mira</option></select></div>
+    </div>
+    <div class="f"><span class="lbl">Forma de moverse</span><div style="display:flex;gap:6px"><button class="btn">Andar</button><button class="btn sel" aria-pressed="true">Correr</button><button class="btn">Agachado</button></div></div>
+    <label class="chk"><input type="checkbox" style="accent-color:#7ab8ff"> Saltar mientras se mueve</label>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok">Aceptar</button></div>
+  </div>
+  <div class="panel" style="width:430px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Nuevo paso · Atacar y usar</h1>
+    <div class="f"><span class="lbl">Botón</span><div style="display:flex;gap:6px"><button class="btn">Atacar (izquierdo)</button><button class="btn sel" aria-pressed="true">Usar (derecho)</button></div></div>
+    <div class="f"><span class="lbl">Frecuencia</span><div style="display:flex;gap:6px"><button class="btn">Una vez</button><button class="btn">Sin parar</button><button class="btn sel" aria-pressed="true">Cada N ticks</button></div></div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+      <div class="f"><label class="lbl" for="t">Cada (ticks)</label><input id="t" class="field" value="20"></div>
+      <div class="f"><label class="lbl" for="dur">Durante</label><input id="dur" class="field" value="10 s"></div>
+    </div>
+    <p style="margin:0;font-size:12px;color:#a9adb5">20 ticks = 1 segundo. Usa el objeto que tenga en la mano.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok">Aceptar</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

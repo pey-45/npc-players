@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Añadir paso</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.card{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;padding:12px;background:#33363e;border:2px solid #4a4f59;cursor:pointer;min-height:112px}
+.card:hover{border-color:#7ab8ff;background:#2f3a4b}
+.t{font-family:'Pixelify Sans',monospace;font-size:17px;color:#f2f2f2}
+.d{font-size:12px;color:#c3c7ce;line-height:1.45}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#121418;font-family:Inter,sans-serif;color:#eceef1;display:flex;align-items:center;justify-content:center">
+  <div class="panel" style="width:820px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:baseline;justify-content:space-between">
+      <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Añadir paso</h1>
+      <span style="font-size:12px;color:#a9adb5">Se añadirá después del paso 3</span>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">
+      <button class="card"><span class="t">Moverse</span><span class="d">Andar N bloques o hasta una coordenada. Correr, agacharse, saltar, nadar.</span></button>
+      <button class="card"><span class="t">Mirar</span><span class="d">Girar a un ángulo o mirar a un bloque, una entidad o el jugador más cercano.</span></button>
+      <button class="card"><span class="t">Atacar y usar</span><span class="d">Clic izquierdo o derecho: una vez, sin parar o cada N ticks.</span></button>
+      <button class="card"><span class="t">Bloques</span><span class="d">Colocar o romper un bloque en una posición.</span></button>
+      <button class="card"><span class="t">Inventario</span><span class="d">Cambiar de ranura o de mano, soltar objetos, equiparse armadura.</span></button>
+      <button class="card"><span class="t">Esperar</span><span class="d">Pausa de N ticks o N segundos.</span></button>
+      <button class="card"><span class="t">Chat</span><span class="d">Escribir un mensaje o ejecutar un comando permitido.</span></button>
+    </div>
+    <div style="display:flex;justify-content:flex-end"><button class="btn">Cancelar</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

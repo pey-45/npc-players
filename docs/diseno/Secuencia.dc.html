@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editor de secuencia</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn.sel{background:#2f5f99;box-shadow:inset 2px 2px 0 #4a7fc0,inset -2px -2px 0 #22476f}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.row{display:flex;align-items:center;gap:10px;height:34px;padding:0 6px 0 10px;background:#33363e;font-size:13px}
+.n{width:18px;color:#a9adb5;font-weight:600;text-align:right}
+.tag{font:600 11px Inter,sans-serif;background:#454a54;color:#e6e8ec;padding:3px 7px;width:92px;box-sizing:border-box;text-align:center}
+.ib{all:unset;width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;color:#c3c7ce;cursor:pointer;font-size:14px}
+.ib:hover{background:#4a4f59;color:#fff}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#1d2026;font-family:Inter,sans-serif;color:#eceef1;padding:20px;display:flex;flex-direction:column;gap:12px">
+  <div style="display:flex;align-items:center;justify-content:space-between">
+    <h1 class="px" style="margin:0;font-size:26px;font-weight:700">Secuencia de <span style="color:#7fd4ff">[NPC]</span> Granjero</h1>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span style="font-size:13px;color:#a9adb5">Repetir</span>
+      <button class="btn">Una vez</button>
+      <button class="btn">N veces</button>
+      <button class="btn sel" aria-pressed="true">Siempre</button>
+    </div>
+  </div>
+  <div class="panel" style="flex:1;padding:8px;display:flex;flex-direction:column;gap:4px">
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">1</span><span class="tag">Moverse</span><span style="flex:1">Andar hasta 124, 64, −340</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">2</span><span class="tag">Mirar</span><span style="flex:1">Hacia el bloque 124, 63, −341</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row" style="background:#3a4a63;outline:2px solid #7ab8ff;outline-offset:-2px"><span aria-hidden="true" style="color:#9fb6d6">⠿</span><span class="n" style="color:#dbe8f8">3</span><span class="tag">Bloques</span><span style="flex:1">Romper 124, 63, −341 hasta que se rompa</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">4</span><span class="tag">Inventario</span><span style="flex:1">Cambiar a la ranura 2</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">5</span><span class="tag">Bloques</span><span style="flex:1">Colocar en 124, 63, −341</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">6</span><span class="tag">Esperar</span><span style="flex:1">2 segundos</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">7</span><span class="tag">Moverse</span><span style="flex:1">Andar 6 bloques hacia el este, corriendo</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+    <div class="row"><span aria-hidden="true" style="color:#6c727d">⠿</span><span class="n">8</span><span class="tag">Chat</span><span style="flex:1">Escribir «Cosecha lista»</span><button class="ib" aria-label="Editar paso">✎</button><button class="ib" aria-label="Subir">↑</button><button class="ib" aria-label="Bajar">↓</button><button class="ib" aria-label="Quitar">✕</button></div>
+  </div>
+  <div style="display:flex;justify-content:space-between">
+    <div style="display:flex;gap:8px"><button class="btn ok">+ Añadir paso</button><button class="btn">● Grabar</button></div>
+    <div style="display:flex;gap:8px"><button class="btn">Cancelar</button><button class="btn ok">Guardar</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

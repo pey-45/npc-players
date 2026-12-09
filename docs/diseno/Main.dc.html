@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Gestor de NPCs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn.warn{background:#94661a;box-shadow:inset 2px 2px 0 #b8842f,inset -2px -2px 0 #6b4a12}
+.btn.bad{background:#a3392d;box-shadow:inset 2px 2px 0 #c45446,inset -2px -2px 0 #772920}
+.btn:disabled{opacity:.4;cursor:default}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.lbl{font:600 11px Inter,sans-serif;color:#a9adb5;text-transform:uppercase;letter-spacing:.06em}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#1d2026;font-family:Inter,sans-serif;color:#eceef1;padding:20px;display:flex;flex-direction:column;gap:14px">
+  <div style="display:flex;align-items:baseline;justify-content:space-between">
+    <h1 class="px" style="margin:0;font-size:28px;font-weight:700">NPCs</h1>
+    <span style="font-size:13px;color:#a9adb5">4 NPCs · 3 conectados</span>
+  </div>
+  <div style="display:flex;gap:14px;flex:1;min-height:0">
+    <div class="panel" style="width:360px;padding:8px;display:flex;flex-direction:column;gap:6px">
+      <button style="all:unset;display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#3a4a63;border:2px solid #7ab8ff;cursor:pointer">
+        <span style="display:flex;justify-content:space-between;align-items:center"><span class="px" style="font-size:17px"><span style="color:#7fd4ff">[NPC]</span> Granjero</span><span style="font-size:12px;font-weight:600;color:#7be36a">● En marcha</span></span>
+        <span style="font-size:12px;color:#c3c7ce">Paso 3 de 8 · Romper bloque</span>
+      </button>
+      <button style="all:unset;display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#33363e;border:2px solid transparent;cursor:pointer">
+        <span style="display:flex;justify-content:space-between;align-items:center"><span class="px" style="font-size:17px"><span style="color:#7fd4ff">[NPC]</span> Minero</span><span style="font-size:12px;font-weight:600;color:#f3bb55">❚❚ Pausado</span></span>
+        <span style="font-size:12px;color:#a9adb5">Paso 5 de 12 · Moverse</span>
+      </button>
+      <button style="all:unset;display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#33363e;border:2px solid transparent;cursor:pointer">
+        <span style="display:flex;justify-content:space-between;align-items:center"><span class="px" style="font-size:17px"><span style="color:#7fd4ff">[NPC]</span> Pescador</span><span style="font-size:12px;font-weight:600;color:#8cc8ff">■ Conectado</span></span>
+        <span style="font-size:12px;color:#a9adb5">Secuencia parada</span>
+      </button>
+      <button style="all:unset;display:flex;flex-direction:column;gap:4px;padding:10px 12px;background:#33363e;border:2px solid transparent;cursor:pointer">
+        <span style="display:flex;justify-content:space-between;align-items:center"><span class="px" style="font-size:17px;color:#a9adb5">Guardia</span><span style="font-size:12px;font-weight:600;color:#a9adb5">○ Desconectado</span></span>
+        <span style="font-size:12px;color:#a9adb5">No está en el mundo</span>
+      </button>
+    </div>
+    <div class="panel" style="flex:1;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <span class="px" style="font-size:24px"><span style="color:#7fd4ff">[NPC]</span> Granjero</span>
+          <span style="font-size:13px;color:#7be36a;font-weight:600">● En marcha · paso 3 de 8 · vuelta 14 (repite siempre)</span>
+        </div>
+        <button class="btn">Desconectar</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Posición guardada</span><span style="font-size:14px">120, 64, −340 · Overworld</span></div>
+        <div style="display:flex;flex-direction:column;gap:4px"><span class="lbl">Secuencia</span><span style="font-size:14px">8 pasos · repetir siempre</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span class="lbl">Ejecución</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn ok" disabled>▶ Iniciar</button>
+          <button class="btn warn">❚❚ Pausar</button>
+          <button class="btn" disabled>▶ Reanudar</button>
+          <button class="btn bad">■ Cancelar</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span class="lbl">NPC</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn">Editar</button>
+          <button class="btn">Secuencia</button>
+          <button class="btn">Inventario</button>
+          <button class="btn">Duplicar</button>
+          <button class="btn">Exportar</button>
+          <button class="btn bad">Borrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:space-between">
+    <div style="display:flex;gap:8px"><button class="btn ok">+ Nuevo NPC</button><button class="btn">Importar</button></div>
+    <div style="display:flex;gap:8px"><button class="btn">Configuración</button><button class="btn">Cerrar</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Importar plantilla</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;family=JetBrains+Mono:wght@400&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn:disabled{opacity:.4;cursor:default}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.ta{height:84px;resize:none;background:#121418;border:2px solid #4a4f59;color:#d6dbe2;font:12px/1.5 'JetBrains Mono',monospace;padding:8px;box-sizing:border-box;width:100%}
+.field{background:#121418;border:2px solid #4a4f59;color:#f2f2f2;font:14px Inter,sans-serif;height:36px;padding:0 10px;box-sizing:border-box;width:100%}
+.lbl{font:600 11px Inter,sans-serif;color:#a9adb5;text-transform:uppercase;letter-spacing:.06em}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#121418;font-family:Inter,sans-serif;color:#eceef1;padding:24px;display:flex;gap:24px;align-items:center;justify-content:center">
+  <div class="panel" style="width:430px;padding:20px;display:flex;flex-direction:column;gap:12px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Importar plantilla</h1>
+    <label class="lbl" for="t1">Pega el texto</label>
+    <textarea id="t1" class="ta">npcplantilla:v1:eyJub21icmUiOiJHcmFuamVybyIsInBvc2ljaW9uIjpbMTIwLjUsNjQsLTM0MC41…</textarea>
+    <div style="background:#22301f;border:2px solid #7be36a;padding:10px 12px;font-size:13px;color:#d4f5cc;line-height:1.5">Plantilla válida: 8 pasos, repetir siempre, posición 120, 64, −340 en Overworld.</div>
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <label class="lbl" for="n1">Nombre del nuevo NPC</label>
+      <input id="n1" class="field" value="Granjero2">
+      <span style="font-size:12px;color:#a9adb5">Granjero ya existe, así que se propone otro nombre.</span>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok">Crear NPC</button></div>
+  </div>
+  <div class="panel" style="width:430px;padding:20px;display:flex;flex-direction:column;gap:12px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">Importar plantilla</h1>
+    <label class="lbl" for="t2">Pega el texto</label>
+    <textarea id="t2" class="ta" style="border-color:#ff7a6b">hola, esto no es una plantilla</textarea>
+    <div style="background:#3a2422;border:2px solid #ff7a6b;padding:10px 12px;font-size:13px;color:#ffd2cc;line-height:1.5">El texto no es una plantilla de NPC. Debe empezar por «npcplantilla:».</div>
+    <div style="background:#3a2f1c;border:2px solid #f3bb55;padding:10px 12px;font-size:13px;color:#ffe2ad;line-height:1.5">Otro caso: la plantilla usa una acción que este servidor no tiene (de otro mod). Esos pasos se marcarán como no disponibles.</div>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok" disabled>Crear NPC</button></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Crear NPC con errores</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn:disabled{opacity:.4;cursor:default}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.field{background:#121418;border:2px solid #4a4f59;color:#f2f2f2;font:14px Inter,sans-serif;height:36px;padding:0 10px;box-sizing:border-box;width:100%}
+.field.err{border-color:#ff7a6b}
+.lbl{font:600 11px Inter,sans-serif;color:#a9adb5;text-transform:uppercase;letter-spacing:.06em}
+.msg{font-size:12px;color:#ff9a8e;font-weight:500}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#1d2026;font-family:Inter,sans-serif;color:#eceef1;padding:20px;display:flex;flex-direction:column;gap:14px">
+  <h1 class="px" style="margin:0;font-size:28px;font-weight:700">Nuevo NPC</h1>
+  <div class="panel" style="flex:1;padding:20px;display:flex;flex-direction:column;gap:18px">
+    <div style="background:#3a2422;border:2px solid #ff7a6b;padding:10px 14px;font-size:13px;color:#ffd2cc">No se puede guardar: corrige los campos marcados. Aquí se muestran juntos todos los errores posibles.</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div class="f">
+        <label class="lbl" for="n1">Nombre · ya existe</label>
+        <input id="n1" class="field err" value="Granjero">
+        <span class="msg">Ya hay un NPC llamado Granjero.</span>
+      </div>
+      <div class="f">
+        <label class="lbl" for="n2">Nombre · jugador real</label>
+        <input id="n2" class="field err" value="Steve_42">
+        <span class="msg">Hay un jugador conectado con ese nombre.</span>
+      </div>
+      <div class="f">
+        <label class="lbl" for="n3">Nombre · formato</label>
+        <input id="n3" class="field err" value="Mi NPC!">
+        <span class="msg">Solo letras, números y _ (3 a 16).</span>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+      <div class="f">
+        <label class="lbl" for="y">Y · fuera del mundo</label>
+        <input id="y" class="field err" value="400">
+        <span class="msg">Debe estar entre −64 y 320.</span>
+      </div>
+      <div class="f">
+        <label class="lbl" for="x">X · no es un número</label>
+        <input id="x" class="field err" value="12o">
+        <span class="msg">Escribe un número, por ejemplo 120.5.</span>
+      </div>
+      <div class="f">
+        <label class="lbl" for="d">Dimensión · no existe</label>
+        <input id="d" class="field err" value="mundo_borrado">
+        <span class="msg">Esa dimensión ya no está en el servidor.</span>
+      </div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok" disabled>Guardar</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

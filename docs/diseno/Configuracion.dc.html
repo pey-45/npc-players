@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración del mod</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.ok{background:#357a2b;box-shadow:inset 2px 2px 0 #4f9d42,inset -2px -2px 0 #25561e}
+.btn.sel{background:#2f5f99;box-shadow:inset 2px 2px 0 #4a7fc0,inset -2px -2px 0 #22476f}
+.btn:disabled{opacity:.4;cursor:default}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+.field{background:#121418;border:2px solid #4a4f59;color:#f2f2f2;font:14px Inter,sans-serif;height:36px;padding:0 10px;box-sizing:border-box}
+.lbl{font:600 11px Inter,sans-serif;color:#a9adb5;text-transform:uppercase;letter-spacing:.06em}
+.sw{all:unset;width:28px;height:28px;border:2px solid #111214;cursor:pointer;box-sizing:border-box}
+.sec{display:flex;flex-direction:column;gap:8px;padding-bottom:14px;border-bottom:2px solid #23262c}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#1d2026;font-family:Inter,sans-serif;color:#eceef1;padding:20px;display:flex;flex-direction:column;gap:14px">
+  <h1 class="px" style="margin:0;font-size:28px;font-weight:700">Configuración</h1>
+  <div style="display:flex;gap:14px;flex:1;min-height:0">
+    <div class="panel" style="flex:1;padding:18px;display:flex;flex-direction:column;gap:14px">
+      <div class="sec">
+        <span class="lbl">Permisos</span>
+        <span style="font-size:14px">¿Quién no es operador puede usar el mod?</span>
+        <div style="display:flex;gap:6px"><button class="btn sel" aria-pressed="true">Sí</button><button class="btn">No, solo operadores</button></div>
+      </div>
+      <div class="sec">
+        <span class="lbl">Nombre de los NPCs</span>
+        <div style="display:flex;gap:14px;align-items:flex-end">
+          <div style="display:flex;flex-direction:column;gap:6px"><label for="pre" style="font-size:13px;color:#c3c7ce">Prefijo</label><input id="pre" class="field" style="width:120px" value="[NPC]"></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:13px;color:#c3c7ce">Color</span>
+            <div style="display:flex;gap:6px"><button class="sw" aria-label="Azul claro" style="background:#7fd4ff;outline:2px solid #fff;outline-offset:1px"></button><button class="sw" aria-label="Verde" style="background:#7be36a"></button><button class="sw" aria-label="Amarillo" style="background:#f3d35a"></button><button class="sw" aria-label="Naranja" style="background:#f39a4a"></button><button class="sw" aria-label="Rosa" style="background:#f08cd0"></button><button class="sw" aria-label="Gris" style="background:#a9adb5"></button></div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:13px;color:#a9adb5">Así se ve: <span class="px" style="font-size:16px;color:#eceef1;background:#121418;padding:4px 10px"><span style="color:#7fd4ff">[NPC]</span> Granjero</span></div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <span class="lbl">Atajo de teclado</span>
+        <span style="font-size:14px">Abrir el gestor: <span class="px" style="background:#121418;border:2px solid #4a4f59;padding:2px 8px">N</span></span>
+        <span style="font-size:12px;color:#a9adb5">Se cambia en Opciones › Controles, como cualquier otra tecla del juego. Es de cada jugador.</span>
+      </div>
+    </div>
+    <div class="panel" style="width:280px;padding:18px;display:flex;flex-direction:column;gap:10px">
+      <span class="lbl">Variante · sin ser operador</span>
+      <p style="margin:0;font-size:13px;color:#c3c7ce;line-height:1.5">Ve los mismos valores pero no puede cambiarlos.</p>
+      <div style="display:flex;gap:6px"><button class="btn sel" disabled>Sí</button><button class="btn" disabled>No</button></div>
+      <input class="field" style="width:120px" value="[NPC]" disabled aria-label="Prefijo">
+      <div style="background:#23303f;border:2px solid #7ab8ff;padding:8px 10px;font-size:12px;color:#d6e6f8;line-height:1.45">Solo un operador puede cambiar la configuración.</div>
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn ok">Guardar</button></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

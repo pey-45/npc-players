@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Confirmar borrado de un NPC</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Pixelify+Sans:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.px{font-family:'Pixelify Sans',monospace}
+.btn{font-family:'Pixelify Sans',monospace;font-size:15px;color:#f2f2f2;background:#4a4f59;border:2px solid #111214;box-shadow:inset 2px 2px 0 #6a707c,inset -2px -2px 0 #33363d;padding:0 14px;height:36px;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;box-sizing:border-box}
+.btn.bad{background:#a3392d;box-shadow:inset 2px 2px 0 #c45446,inset -2px -2px 0 #772920}
+.panel{background:#2b2e35;border:2px solid #111214;box-shadow:inset 2px 2px 0 #3d414a,inset -2px -2px 0 #202227}
+a{color:#8cc8ff}a:hover{color:#bfe0ff}
+</style>
+</helmet>
+<div style="width:960px;height:540px;box-sizing:border-box;background:#121418;font-family:Inter,sans-serif;color:#eceef1;padding:40px 28px;display:flex;gap:28px;align-items:center;justify-content:center">
+  <div class="panel" style="width:400px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">¿Borrar a Guardia?</h1>
+    <p style="margin:0;font-size:14px;line-height:1.55;color:#c3c7ce">Se borran su configuración y su secuencia de 5 pasos. No se puede deshacer.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><button class="btn">Cancelar</button><button class="btn bad">Borrar</button></div>
+  </div>
+  <div class="panel" style="width:400px;padding:20px;display:flex;flex-direction:column;gap:14px">
+    <h1 class="px" style="margin:0;font-size:22px;font-weight:700">¿Borrar a Granjero?</h1>
+    <p style="margin:0;font-size:14px;line-height:1.55;color:#c3c7ce">Está conectado y con la secuencia en marcha: primero se cancela y se desconecta. Se borran su configuración y su secuencia de 8 pasos. No se puede deshacer.</p>
+    <div style="background:#3a2f1c;border:2px solid #f3bb55;padding:10px 12px;font-size:13px;color:#ffe2ad;line-height:1.45">Lleva objetos en 13 ranuras del inventario. Si no los sacas antes, se pierden.</div>
+    <div style="display:flex;justify-content:space-between;gap:8px"><button class="btn">Abrir inventario</button><span style="display:flex;gap:8px"><button class="btn">Cancelar</button><button class="btn bad">Borrar</button></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
