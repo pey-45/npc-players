@@ -1,9 +1,10 @@
 package com.pey.npcplayers.npc;
 
 import com.mojang.authlib.GameProfile;
+import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
-import com.pey.npcplayers.model.NpcNames;
 import com.pey.npcplayers.model.NpcRunState;
+import com.pey.npcplayers.model.NpcValidator;
 import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.run.SequenceRunner;
@@ -12,6 +13,7 @@ import com.pey.npcplayers.store.NpcStore;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -285,9 +287,9 @@ public final class NpcManager {
 	}
 
 	public @Nullable String create(NpcDefinition definition) {
-		String error = validateName(definition.name(), null);
-		if (error != null) {
-			return error;
+		List<FieldError> errors = validateOnServer(null, definition);
+		if (!errors.isEmpty()) {
+			return errors.get(0).key();
 		}
 		this.store.put(definition);
 		saveStore();
@@ -299,9 +301,9 @@ public final class NpcManager {
 		if (old == null) {
 			return "npcplayers.error.npc_not_found";
 		}
-		String error = validateName(definition.name(), old.name());
-		if (error != null) {
-			return error;
+		List<FieldError> errors = validateOnServer(old.name(), definition);
+		if (!errors.isEmpty()) {
+			return errors.get(0).key();
 		}
 		this.store.remove(old.name());
 		this.store.put(definition);
@@ -336,19 +338,35 @@ public final class NpcManager {
 		return null;
 	}
 
-	/** Comprueba formato y que el nombre no esté usado por otro NPC ni por un jugador real. */
-	private @Nullable String validateName(String newName, @Nullable String allowedOldName) {
-		if (!NpcNames.isValidFormat(newName)) {
-			return "npcplayers.error.name_format";
+	/**
+	 * Validación reutilizable en servidor: formato y reglas de {@link NpcValidator}, nombre único sin distinguir
+	 * mayúsculas, sin jugador real conectado, dimensión existente y Y dentro de sus límites.
+	 */
+	public List<FieldError> validateOnServer(@Nullable String originalName, NpcDefinition definition) {
+		List<FieldError> errors = new ArrayList<>(NpcValidator.validate(definition));
+
+		NpcDefinition existing = this.store.get(definition.name());
+		if (existing != null && (originalName == null || !existing.name().equalsIgnoreCase(originalName))) {
+			errors.add(new FieldError("name", "npcplayers.error.name_already_exists"));
 		}
-		NpcDefinition existing = this.store.get(newName);
-		if (existing != null && (allowedOldName == null || !existing.name().equalsIgnoreCase(allowedOldName))) {
-			return "npcplayers.error.name_already_exists";
+		if (realPlayerOnline(definition.name())) {
+			errors.add(new FieldError("name", "npcplayers.error.name_in_use"));
 		}
-		if (realPlayerOnline(newName)) {
-			return "npcplayers.error.name_in_use";
+
+		SavedPosition position = definition.position();
+		if (position != null && position.dimension() != null) {
+			Identifier id = Identifier.tryParse(position.dimension());
+			if (id != null) {
+				ServerLevel level = this.server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+				if (level == null) {
+					errors.add(new FieldError("dimension", "npcplayers.error.dimension_missing"));
+				} else if (position.y() < level.getMinY() || position.y() > level.getMaxY()) {
+					errors.add(new FieldError("y", "npcplayers.error.y_out_of_bounds",
+							List.<Object>of(level.getMinY(), level.getMaxY())));
+				}
+			}
 		}
-		return null;
+		return errors;
 	}
 
 	private boolean realPlayerOnline(String name) {

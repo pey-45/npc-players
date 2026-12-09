@@ -4,22 +4,37 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.pey.npcplayers.action.ActionRegistry;
+import com.pey.npcplayers.action.NpcAction;
+import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
+import com.pey.npcplayers.model.NpcRunState;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.model.Step;
 import com.pey.npcplayers.npc.NpcManager;
+import com.pey.npcplayers.npc.NpcPlayer;
+import com.pey.npcplayers.npc.Permissions;
 import com.pey.npcplayers.npc.SpawnResult;
+import com.pey.npcplayers.run.SequenceRunner;
+import com.pey.npcplayers.store.ModConfig;
+import com.pey.npcplayers.store.TemplateCodec;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,8 +42,10 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-/** Comandos mínimos de la fase 2 (se completan en la fase 4). */
+/** Comandos completos de gestión de NPC (R22). */
 public final class NpcCommand {
+	private static final String NPC_ARG = "npc";
+
 	private NpcCommand() {
 	}
 
@@ -39,99 +56,126 @@ public final class NpcCommand {
 
 	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("npc")
-				.requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+				.requires(NpcCommand::canUse)
+				.then(Commands.literal("list").executes(NpcCommand::list))
+				.then(Commands.literal("info")
+						.then(npc(NameFilter.ALL).executes(ctx -> info(ctx, name(ctx)))))
 				.then(Commands.literal("create")
 						.then(Commands.argument("name", StringArgumentType.word())
 								.executes(ctx -> create(ctx, StringArgumentType.getString(ctx, "name")))))
-				.then(Commands.literal("spawn")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> spawn(ctx, StringArgumentType.getString(ctx, "name"), false))
-								.then(Commands.literal("here")
-										.executes(ctx -> spawn(ctx, StringArgumentType.getString(ctx, "name"), true)))
-								.then(Commands.literal("saved")
-										.executes(ctx -> spawn(ctx, StringArgumentType.getString(ctx, "name"), false)))))
-				.then(Commands.literal("despawn")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> despawn(ctx, StringArgumentType.getString(ctx, "name")))))
 				.then(Commands.literal("delete")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> delete(ctx, StringArgumentType.getString(ctx, "name")))))
-				.then(Commands.literal("list").executes(NpcCommand::list))
+						.then(npc(NameFilter.ALL).executes(ctx -> delete(ctx, name(ctx)))))
+				.then(Commands.literal("spawn")
+						.then(npc(NameFilter.DISCONNECTED)
+								.executes(ctx -> spawn(ctx, name(ctx), false))
+								.then(Commands.literal("here")
+										.executes(ctx -> spawn(ctx, name(ctx), true)))
+								.then(Commands.literal("saved")
+										.executes(ctx -> spawn(ctx, name(ctx), false)))))
+				.then(Commands.literal("despawn")
+						.then(npc(NameFilter.CONNECTED).executes(ctx -> despawn(ctx, name(ctx)))))
 				.then(Commands.literal("start")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> control(ctx, "start", StringArgumentType.getString(ctx, "name")))))
+						.then(npc(NameFilter.CONNECTED).executes(ctx -> start(ctx, name(ctx)))))
 				.then(Commands.literal("pause")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> control(ctx, "pause", StringArgumentType.getString(ctx, "name")))))
+						.then(npc(NameFilter.RUNNING).executes(ctx -> control(ctx, "pause", name(ctx)))))
 				.then(Commands.literal("resume")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> control(ctx, "resume", StringArgumentType.getString(ctx, "name")))))
+						.then(npc(NameFilter.PAUSED).executes(ctx -> control(ctx, "resume", name(ctx)))))
 				.then(Commands.literal("cancel")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> control(ctx, "cancel", StringArgumentType.getString(ctx, "name")))))
-				.then(Commands.literal("step")
-						.then(Commands.literal("add")
-								.then(Commands.argument("name", StringArgumentType.word())
-										.then(Commands.argument("json", StringArgumentType.greedyString())
-												.executes(ctx -> stepAdd(ctx, StringArgumentType.getString(ctx, "name"),
-														StringArgumentType.getString(ctx, "json"))))))
-						.then(Commands.literal("clear")
-								.then(Commands.argument("name", StringArgumentType.word())
-										.executes(ctx -> stepClear(ctx, StringArgumentType.getString(ctx, "name"))))))
+						.then(npc(NameFilter.ACTIVE).executes(ctx -> control(ctx, "cancel", name(ctx)))))
+				.then(Commands.literal("setpos")
+						.then(npc(NameFilter.ALL).executes(ctx -> setpos(ctx, name(ctx)))))
+				.then(Commands.literal("rename")
+						.then(npc(NameFilter.ALL)
+								.then(Commands.argument("new_name", StringArgumentType.word())
+										.executes(ctx -> rename(ctx, name(ctx),
+												StringArgumentType.getString(ctx, "new_name"))))))
 				.then(Commands.literal("repeat")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.then(Commands.literal("once").executes(ctx -> repeat(ctx,
-										StringArgumentType.getString(ctx, "name"), RepeatMode.ONCE, 1)))
-								.then(Commands.literal("forever").executes(ctx -> repeat(ctx,
-										StringArgumentType.getString(ctx, "name"), RepeatMode.FOREVER, 1)))
+						.then(npc(NameFilter.ALL)
+								.then(Commands.literal("once")
+										.executes(ctx -> repeat(ctx, name(ctx), RepeatMode.ONCE, 1)))
+								.then(Commands.literal("forever")
+										.executes(ctx -> repeat(ctx, name(ctx), RepeatMode.FOREVER, 1)))
 								.then(Commands.literal("times")
 										.then(Commands.argument("times", IntegerArgumentType.integer(1))
-												.executes(ctx -> repeat(ctx, StringArgumentType.getString(ctx, "name"),
-														RepeatMode.TIMES, IntegerArgumentType.getInteger(ctx, "times"))))))));
+												.executes(ctx -> repeat(ctx, name(ctx), RepeatMode.TIMES,
+														IntegerArgumentType.getInteger(ctx, "times")))))))
+				.then(Commands.literal("step")
+						.then(Commands.literal("list")
+								.then(npc(NameFilter.ALL).executes(ctx -> stepList(ctx, name(ctx)))))
+						.then(Commands.literal("add")
+								.then(npc(NameFilter.ALL)
+										.then(Commands.argument("json", StringArgumentType.greedyString())
+												.executes(ctx -> stepAdd(ctx, name(ctx),
+														StringArgumentType.getString(ctx, "json"))))))
+						.then(Commands.literal("remove")
+								.then(npc(NameFilter.ALL)
+										.then(Commands.argument("index", IntegerArgumentType.integer(1))
+												.executes(ctx -> stepRemove(ctx, name(ctx),
+														IntegerArgumentType.getInteger(ctx, "index"))))))
+						.then(Commands.literal("move")
+								.then(npc(NameFilter.ALL)
+										.then(Commands.argument("from", IntegerArgumentType.integer(1))
+												.then(Commands.argument("to", IntegerArgumentType.integer(1))
+														.executes(ctx -> stepMove(ctx, name(ctx),
+																IntegerArgumentType.getInteger(ctx, "from"),
+																IntegerArgumentType.getInteger(ctx, "to")))))))
+						.then(Commands.literal("clear")
+								.then(npc(NameFilter.ALL).executes(ctx -> stepClear(ctx, name(ctx))))))
+				.then(Commands.literal("export")
+						.then(npc(NameFilter.ALL).executes(ctx -> export(ctx, name(ctx)))))
+				.then(Commands.literal("import")
+						.then(Commands.argument("texto", StringArgumentType.greedyString())
+								.executes(ctx -> importTemplate(ctx,
+										StringArgumentType.getString(ctx, "texto")))))
+				.then(Commands.literal("duplicate")
+						.then(npc(NameFilter.ALL)
+								.then(Commands.argument("new_name", StringArgumentType.word())
+										.executes(ctx -> duplicate(ctx, name(ctx),
+												StringArgumentType.getString(ctx, "new_name"))))))
+				.then(Commands.literal("config")
+						.requires(NpcCommand::canConfigure)
+						.executes(NpcCommand::config)
+						.then(Commands.literal("nonops")
+								.then(Commands.argument("value", BoolArgumentType.bool())
+										.executes(ctx -> configNonOps(ctx,
+												BoolArgumentType.getBool(ctx, "value")))))
+						.then(Commands.literal("prefix")
+								.then(Commands.argument("prefix", StringArgumentType.greedyString())
+										.executes(ctx -> configPrefix(ctx,
+												StringArgumentType.getString(ctx, "prefix")))))
+						.then(Commands.literal("color")
+								.then(Commands.argument("color", StringArgumentType.word())
+										.executes(ctx -> configColor(ctx,
+												StringArgumentType.getString(ctx, "color")))))));
 	}
 
-	private static int create(CommandContext<CommandSourceStack> ctx, String name) throws CommandSyntaxException {
-		CommandSourceStack source = ctx.getSource();
-		ServerPlayer player = source.getPlayerOrException();
-		NpcManager manager = NpcManager.get(source.getServer());
-		SavedPosition position = new SavedPosition(
-				player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
-				source.getLevel().dimension().identifier().toString());
-		String error = manager.create(new NpcDefinition(name, position, Sequence.empty(), player.getUUID()));
-		return report(source, error, "npcplayers.command.created", name);
+	private static RequiredArgumentBuilder<CommandSourceStack, String> npc(NameFilter filter) {
+		return Commands.argument(NPC_ARG, StringArgumentType.word()).suggests(suggestNames(filter));
 	}
 
-	private static int spawn(CommandContext<CommandSourceStack> ctx, String name, boolean here) {
-		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
-		SavedPosition position = null;
-		if (here) {
-			Vec3 pos = source.getPosition();
-			Vec2 rotation = source.getRotation();
-			position = new SavedPosition(pos.x, pos.y, pos.z, rotation.y, rotation.x,
-					source.getLevel().dimension().identifier().toString());
-		}
-		SpawnResult result = manager.spawn(name, position);
-		return report(source, result.errorKey(), "npcplayers.command.spawned", name);
+	private static String name(CommandContext<CommandSourceStack> ctx) {
+		return StringArgumentType.getString(ctx, NPC_ARG);
 	}
 
-	private static int despawn(CommandContext<CommandSourceStack> ctx, String name) {
-		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
-		return manager.despawn(name)
-				? report(source, null, "npcplayers.command.despawned", name)
-				: report(source, "npcplayers.error.npc_not_online", "npcplayers.command.despawned", name);
+	private static NpcManager manager(CommandSourceStack source) {
+		return NpcManager.get(source.getServer());
 	}
 
-	private static int delete(CommandContext<CommandSourceStack> ctx, String name) {
-		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
-		return report(source, manager.delete(name), "npcplayers.command.deleted", name);
+	private static boolean canUse(CommandSourceStack source) {
+		ServerPlayer player = source.getPlayer();
+		return player == null || Permissions.canUse(player);
 	}
+
+	private static boolean canConfigure(CommandSourceStack source) {
+		ServerPlayer player = source.getPlayer();
+		return player == null || Permissions.isOp(player);
+	}
+
+	// --- Comandos de definición -------------------------------------------------
 
 	private static int list(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
+		NpcManager manager = manager(source);
 		List<NpcDefinition> definitions = manager.store().all();
 		if (definitions.isEmpty()) {
 			source.sendSuccess(() -> Component.translatable("npcplayers.command.list.empty"), false);
@@ -139,16 +183,107 @@ public final class NpcCommand {
 		}
 		source.sendSuccess(() -> Component.translatable("npcplayers.command.list.header", definitions.size()), false);
 		for (NpcDefinition definition : definitions) {
-			boolean online = manager.online(definition.name()) != null;
-			source.sendSuccess(() -> Component.translatable("npcplayers.command.list.entry", definition.name(),
-					Component.translatable(online ? "npcplayers.command.online" : "npcplayers.command.offline")), false);
+			Component state = state(manager, definition);
+			source.sendSuccess(() -> Component.translatable("npcplayers.command.list.entry", definition.name(), state),
+					false);
 		}
 		return definitions.size();
 	}
 
+	private static Component state(NpcManager manager, NpcDefinition definition) {
+		NpcPlayer npc = manager.online(definition.name());
+		if (npc == null) {
+			return Component.translatable("npcplayers.command.list.state.offline");
+		}
+		SequenceRunner runner = manager.runner(npc);
+		if (runner == null || runner.state() == NpcRunState.STOPPED) {
+			return Component.translatable("npcplayers.command.list.state.online");
+		}
+		if (runner.state() == NpcRunState.RUNNING) {
+			return Component.translatable("npcplayers.command.list.state.running",
+					runner.stepIndex() + 1, runner.stepCount());
+		}
+		String error = runner.error();
+		return error == null
+				? Component.translatable("npcplayers.command.list.state.paused")
+				: Component.translatable("npcplayers.command.list.state.paused_error", Component.translatable(error));
+	}
+
+	private static int info(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.info.header", definition.name()), false);
+		SavedPosition position = definition.position();
+		if (position == null) {
+			source.sendSuccess(() -> Component.translatable("npcplayers.command.info.no_position"), false);
+		} else {
+			source.sendSuccess(() -> Component.translatable("npcplayers.command.info.position",
+					format(position.x()), format(position.y()), format(position.z()), position.dimension()), false);
+		}
+		Sequence sequence = sequenceOf(definition);
+		source.sendSuccess(() -> repeatLine(sequence), false);
+		sendStepLines(source, definition, "npcplayers.command.info.steps");
+		return 1;
+	}
+
+	private static int create(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			return reportError(source, "npcplayers.error.player_only");
+		}
+		NpcManager manager = manager(source);
+		NpcDefinition definition = new NpcDefinition(name, positionOf(player), Sequence.empty(), player.getUUID());
+		List<FieldError> errors = manager.validateOnServer(null, definition);
+		if (!errors.isEmpty()) {
+			return reportFieldError(source, errors.get(0));
+		}
+		return report(source, manager.create(definition), "npcplayers.command.created", name);
+	}
+
+	private static int delete(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		return report(source, manager(source).delete(name), "npcplayers.command.deleted", name);
+	}
+
+	private static int spawn(CommandContext<CommandSourceStack> ctx, String name, boolean here) {
+		CommandSourceStack source = ctx.getSource();
+		SavedPosition position = here ? positionOf(source) : null;
+		SpawnResult result = manager(source).spawn(name, position);
+		return report(source, result.errorKey(), "npcplayers.command.spawned", name);
+	}
+
+	private static int despawn(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		return manager(source).despawn(name)
+				? reportSuccess(source, "npcplayers.command.despawned", name)
+				: reportError(source, "npcplayers.error.npc_not_online");
+	}
+
+	private static int start(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		if (manager.online(definition.name()) == null) {
+			SpawnResult result = manager.spawn(definition.name(), null);
+			if (!result.success()) {
+				return reportError(source, result.errorKey());
+			}
+		}
+		return report(source, manager.startRun(definition.name()), "npcplayers.command.started",
+				definition.name());
+	}
+
 	private static int control(CommandContext<CommandSourceStack> ctx, String op, String name) {
 		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
+		NpcManager manager = manager(source);
 		String error = switch (op) {
 			case "pause" -> manager.pauseRun(name);
 			case "resume" -> manager.resumeRun(name);
@@ -164,68 +299,413 @@ public final class NpcCommand {
 		return report(source, error, success, name);
 	}
 
-	private static int stepAdd(CommandContext<CommandSourceStack> ctx, String name, String json) {
+	private static int setpos(CommandContext<CommandSourceStack> ctx, String name) {
 		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
+		ServerPlayer player = source.getPlayer();
+		if (player == null) {
+			return reportError(source, "npcplayers.error.player_only");
+		}
+		NpcManager manager = manager(source);
 		NpcDefinition definition = manager.store().get(name);
 		if (definition == null) {
-			return report(source, "npcplayers.error.npc_not_found", "npcplayers.command.step_added", name);
+			return reportError(source, "npcplayers.error.npc_not_found");
 		}
-		Step step;
-		try {
-			JsonElement root = JsonParser.parseString(json);
-			if (!root.isJsonObject()) {
-				return report(source, "npcplayers.error.json", "npcplayers.command.step_added", name);
-			}
-			JsonObject object = root.getAsJsonObject();
-			Identifier action = Identifier.tryParse(object.get("action").getAsString());
-			if (action == null) {
-				return report(source, "npcplayers.error.json", "npcplayers.command.step_added", name);
-			}
-			JsonElement params = object.get("params");
-			JsonObject paramsObject = params != null && params.isJsonObject()
-					? params.getAsJsonObject().deepCopy() : new JsonObject();
-			step = new Step(action, paramsObject);
-		} catch (RuntimeException e) {
-			return report(source, "npcplayers.error.json", "npcplayers.command.step_added", name);
+		NpcDefinition moved = definition.withPosition(positionOf(player));
+		List<FieldError> errors = manager.validateOnServer(definition.name(), moved);
+		if (!errors.isEmpty()) {
+			return reportFieldError(source, errors.get(0));
 		}
-		List<Step> steps = new ArrayList<>(definition.sequence().steps());
-		steps.add(step);
-		Sequence sequence = new Sequence(definition.sequence().repeat(), definition.sequence().times(), steps);
-		return report(source, manager.update(definition.name(), definition.withSequence(sequence)),
-				"npcplayers.command.step_added", name);
+		return report(source, manager.update(definition.name(), moved), "npcplayers.command.position_set",
+				definition.name());
 	}
 
-	private static int stepClear(CommandContext<CommandSourceStack> ctx, String name) {
+	private static int rename(CommandContext<CommandSourceStack> ctx, String name, String newName) {
 		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
+		NpcManager manager = manager(source);
 		NpcDefinition definition = manager.store().get(name);
 		if (definition == null) {
-			return report(source, "npcplayers.error.npc_not_found", "npcplayers.command.step_cleared", name);
+			return reportError(source, "npcplayers.error.npc_not_found");
 		}
-		Sequence sequence = new Sequence(definition.sequence().repeat(), definition.sequence().times(), List.of());
-		return report(source, manager.update(definition.name(), definition.withSequence(sequence)),
-				"npcplayers.command.step_cleared", name);
+		if (manager.online(definition.name()) != null) {
+			return reportError(source, "npcplayers.error.rename_online");
+		}
+		NpcDefinition renamed = definition.withName(newName);
+		List<FieldError> errors = manager.validateOnServer(definition.name(), renamed);
+		if (!errors.isEmpty()) {
+			return reportFieldError(source, errors.get(0));
+		}
+		return report(source, manager.update(definition.name(), renamed), "npcplayers.command.renamed",
+				definition.name(), newName);
 	}
 
 	private static int repeat(CommandContext<CommandSourceStack> ctx, String name, RepeatMode mode, int times) {
 		CommandSourceStack source = ctx.getSource();
-		NpcManager manager = NpcManager.get(source.getServer());
+		NpcManager manager = manager(source);
 		NpcDefinition definition = manager.store().get(name);
 		if (definition == null) {
-			return report(source, "npcplayers.error.npc_not_found", "npcplayers.command.repeat_set", name);
+			return reportError(source, "npcplayers.error.npc_not_found");
 		}
-		Sequence sequence = new Sequence(mode, times, definition.sequence().steps());
+		Sequence sequence = new Sequence(mode, times, sequenceOf(definition).steps());
 		return report(source, manager.update(definition.name(), definition.withSequence(sequence)),
 				"npcplayers.command.repeat_set", name);
 	}
 
-	private static int report(CommandSourceStack source, @Nullable String errorKey, String successKey, Object... args) {
-		if (errorKey != null) {
-			source.sendFailure(Component.translatable(errorKey));
+	// --- Pasos ------------------------------------------------------------------
+
+	private static int stepList(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		NpcDefinition definition = manager(source).store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		sendStepLines(source, definition, "npcplayers.command.step.list.header");
+		return 1;
+	}
+
+	private static int stepAdd(CommandContext<CommandSourceStack> ctx, String name, String json) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		if (isRunning(manager, definition.name())) {
+			return reportError(source, "npcplayers.error.run.pause_first");
+		}
+		Step step;
+		try {
+			step = parseStep(json);
+		} catch (RuntimeException e) {
+			return reportError(source, "npcplayers.error.json");
+		}
+		NpcAction action = ActionRegistry.get(step.action());
+		if (action == null) {
+			return reportError(source, "npcplayers.error.unknown_action", step.action().toString());
+		}
+		String invalid = action.validate(step.params());
+		if (invalid != null) {
+			return reportError(source, invalid);
+		}
+		List<Step> steps = new ArrayList<>(sequenceOf(definition).steps());
+		steps.add(step);
+		return report(source, manager.update(definition.name(), definition.withSequence(withSteps(definition, steps))),
+				"npcplayers.command.step_added", name);
+	}
+
+	private static int stepRemove(CommandContext<CommandSourceStack> ctx, String name, int index) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		if (isRunning(manager, definition.name())) {
+			return reportError(source, "npcplayers.error.run.pause_first");
+		}
+		List<Step> steps = new ArrayList<>(sequenceOf(definition).steps());
+		if (index < 1 || index > steps.size()) {
+			return reportError(source, "npcplayers.error.step_index");
+		}
+		steps.remove(index - 1);
+		return report(source, manager.update(definition.name(), definition.withSequence(withSteps(definition, steps))),
+				"npcplayers.command.step_removed", name);
+	}
+
+	private static int stepMove(CommandContext<CommandSourceStack> ctx, String name, int from, int to) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		if (isRunning(manager, definition.name())) {
+			return reportError(source, "npcplayers.error.run.pause_first");
+		}
+		List<Step> steps = new ArrayList<>(sequenceOf(definition).steps());
+		if (from < 1 || from > steps.size() || to < 1 || to > steps.size()) {
+			return reportError(source, "npcplayers.error.step_index");
+		}
+		Step moved = steps.remove(from - 1);
+		steps.add(to - 1, moved);
+		return report(source, manager.update(definition.name(), definition.withSequence(withSteps(definition, steps))),
+				"npcplayers.command.step_moved", name);
+	}
+
+	private static int stepClear(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		if (isRunning(manager, definition.name())) {
+			return reportError(source, "npcplayers.error.run.pause_first");
+		}
+		return report(source, manager.update(definition.name(), definition.withSequence(withSteps(definition, List.of()))),
+				"npcplayers.command.step_cleared", name);
+	}
+
+	// --- Plantillas -------------------------------------------------------------
+
+	private static int export(CommandContext<CommandSourceStack> ctx, String name) {
+		CommandSourceStack source = ctx.getSource();
+		NpcDefinition definition = manager(source).store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		String template = TemplateCodec.encode(definition);
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.export.template", template)
+				.withStyle(ChatFormatting.GRAY), false);
+		Component copy = Component.translatable("npcplayers.command.export.copy")
+				.withStyle(style -> style.withClickEvent(new ClickEvent.CopyToClipboard(template)))
+				.withStyle(ChatFormatting.GREEN);
+		source.sendSuccess(() -> copy, false);
+		return 1;
+	}
+
+	private static int importTemplate(CommandContext<CommandSourceStack> ctx, String input) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		String trimmed = input.trim();
+		int space = firstWhitespace(trimmed);
+		String templateText = space < 0 ? trimmed : trimmed.substring(0, space);
+		String explicitName = space < 0 ? null : trimmed.substring(space + 1).trim();
+		if (explicitName != null && explicitName.isEmpty()) {
+			explicitName = null;
+		}
+		TemplateCodec.DecodeResult decoded = TemplateCodec.decode(templateText);
+		if (!decoded.ok()) {
+			return reportError(source, decoded.errorKey());
+		}
+		NpcDefinition decodedDefinition = decoded.def();
+		if (explicitName == null && manager.store().contains(decodedDefinition.name())) {
+			return reportError(source, "npcplayers.error.name_already_exists");
+		}
+		ServerPlayer player = source.getPlayer();
+		String finalName = explicitName == null ? decodedDefinition.name() : explicitName;
+		NpcDefinition definition = new NpcDefinition(finalName, decodedDefinition.position(),
+				decodedDefinition.sequence(), player == null ? null : player.getUUID());
+		List<FieldError> errors = manager.validateOnServer(null, definition);
+		if (!errors.isEmpty()) {
+			return reportFieldError(source, errors.get(0));
+		}
+		return report(source, manager.create(definition), "npcplayers.command.imported", finalName);
+	}
+
+	private static int duplicate(CommandContext<CommandSourceStack> ctx, String name, String newName) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		NpcDefinition definition = manager.store().get(name);
+		if (definition == null) {
+			return reportError(source, "npcplayers.error.npc_not_found");
+		}
+		NpcDefinition copy = new NpcDefinition(newName, definition.position(), sequenceOf(definition).copy(),
+				definition.owner());
+		List<FieldError> errors = manager.validateOnServer(null, copy);
+		if (!errors.isEmpty()) {
+			return reportFieldError(source, errors.get(0));
+		}
+		return report(source, manager.create(copy), "npcplayers.command.duplicated", name, newName);
+	}
+
+	// --- Configuración ----------------------------------------------------------
+
+	private static int config(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack source = ctx.getSource();
+		ModConfig config = manager(source).config();
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.config.header"), false);
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.config.nonops", bool(config.nonOpsAllowed())),
+				false);
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.config.prefix", config.prefix()), false);
+		source.sendSuccess(() -> Component.translatable("npcplayers.command.config.color", config.color()), false);
+		return 1;
+	}
+
+	private static int configNonOps(CommandContext<CommandSourceStack> ctx, boolean value) {
+		CommandSourceStack source = ctx.getSource();
+		NpcManager manager = manager(source);
+		ModConfig current = manager.config();
+		manager.setConfig(new ModConfig(value, current.prefix(), current.color()));
+		return reportSuccess(source, "npcplayers.command.config.nonops_set", bool(value));
+	}
+
+	private static int configPrefix(CommandContext<CommandSourceStack> ctx, String prefix) {
+		CommandSourceStack source = ctx.getSource();
+		if (!ModConfig.isValidPrefix(prefix)) {
+			return reportError(source, "npcplayers.error.config.prefix");
+		}
+		NpcManager manager = manager(source);
+		ModConfig current = manager.config();
+		manager.setConfig(new ModConfig(current.nonOpsAllowed(), prefix, current.color()));
+		return reportSuccess(source, "npcplayers.command.config.prefix_set", prefix);
+	}
+
+	private static int configColor(CommandContext<CommandSourceStack> ctx, String color) {
+		CommandSourceStack source = ctx.getSource();
+		if (!ModConfig.isValidColor(color)) {
+			return reportError(source, "npcplayers.error.config.color");
+		}
+		NpcManager manager = manager(source);
+		ModConfig current = manager.config();
+		manager.setConfig(new ModConfig(current.nonOpsAllowed(), current.prefix(), ModConfig.normalizeColor(color)));
+		return reportSuccess(source, "npcplayers.command.config.color_set", ModConfig.normalizeColor(color));
+	}
+
+	// --- Utilidades -------------------------------------------------------------
+
+	private static Sequence sequenceOf(NpcDefinition definition) {
+		return definition.sequence() == null ? Sequence.empty() : definition.sequence();
+	}
+
+	private static Sequence withSteps(NpcDefinition definition, List<Step> steps) {
+		Sequence sequence = sequenceOf(definition);
+		return new Sequence(sequence.repeat(), sequence.times(), steps);
+	}
+
+	private static boolean isRunning(NpcManager manager, String name) {
+		SequenceRunner runner = manager.runner(name);
+		return runner != null && runner.state() == NpcRunState.RUNNING;
+	}
+
+	private static SavedPosition positionOf(ServerPlayer player) {
+		return new SavedPosition(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
+				player.level().dimension().identifier().toString());
+	}
+
+	private static SavedPosition positionOf(CommandSourceStack source) {
+		Vec3 position = source.getPosition();
+		Vec2 rotation = source.getRotation();
+		return new SavedPosition(position.x, position.y, position.z, rotation.y, rotation.x,
+				source.getLevel().dimension().identifier().toString());
+	}
+
+	private static Step parseStep(String json) {
+		JsonElement root = JsonParser.parseString(json);
+		if (!root.isJsonObject()) {
+			throw new IllegalArgumentException("No es un objeto");
+		}
+		JsonObject object = root.getAsJsonObject();
+		JsonElement actionElement = object.get("action");
+		if (actionElement == null || !actionElement.isJsonPrimitive()) {
+			throw new IllegalArgumentException("Falta action");
+		}
+		Identifier action = Identifier.tryParse(actionElement.getAsString());
+		if (action == null) {
+			throw new IllegalArgumentException("Action inválida");
+		}
+		JsonElement params = object.get("params");
+		JsonObject paramsObject = params != null && params.isJsonObject()
+				? params.getAsJsonObject().deepCopy() : new JsonObject();
+		return new Step(action, paramsObject);
+	}
+
+	private static void sendStepLines(CommandSourceStack source, NpcDefinition definition, String headerKey) {
+		Sequence sequence = sequenceOf(definition);
+		List<Step> steps = sequence.steps();
+		source.sendSuccess(() -> Component.translatable(headerKey, steps.size()), false);
+		if (steps.isEmpty()) {
+			source.sendSuccess(() -> Component.translatable("npcplayers.command.step.list.empty"), false);
+			return;
+		}
+		for (int i = 0; i < steps.size(); i++) {
+			int number = i + 1;
+			Step step = steps.get(i);
+			NpcAction action = ActionRegistry.get(step.action());
+			if (action == null) {
+				String id = String.valueOf(step.action());
+				source.sendSuccess(() -> Component.translatable("npcplayers.command.step.list.unavailable", number, id)
+						.withStyle(ChatFormatting.RED), false);
+			} else {
+				Component description = action.describe(step.params());
+				source.sendSuccess(() -> Component.translatable("npcplayers.command.step.list.entry", number,
+						description), false);
+			}
+		}
+	}
+
+	private static Component repeatLine(Sequence sequence) {
+		return switch (sequence.repeat()) {
+			case ONCE -> Component.translatable("npcplayers.command.info.repeat.once");
+			case FOREVER -> Component.translatable("npcplayers.command.info.repeat.forever");
+			case TIMES -> Component.translatable("npcplayers.command.info.repeat.times", sequence.times());
+		};
+	}
+
+	private static Component bool(boolean value) {
+		return Component.translatable(value ? "npcplayers.common.yes" : "npcplayers.common.no");
+	}
+
+	private static String format(double value) {
+		return String.format(Locale.ROOT, "%.1f", value);
+	}
+
+	private static int firstWhitespace(String text) {
+		for (int i = 0; i < text.length(); i++) {
+			if (Character.isWhitespace(text.charAt(i))) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	private static int reportFieldError(CommandSourceStack source, FieldError error) {
+		return reportError(source, error.key(), error.args().toArray());
+	}
+
+	private static int reportError(CommandSourceStack source, @Nullable String errorKey, Object... args) {
+		if (errorKey == null) {
 			return 0;
 		}
-		source.sendSuccess(() -> Component.translatable(successKey, args), true);
+		source.sendFailure(Component.translatable(errorKey, args));
+		return 0;
+	}
+
+	private static int reportSuccess(CommandSourceStack source, String successKey, Object... args) {
+		source.sendSuccess(() -> Component.translatable(successKey, args).withStyle(ChatFormatting.GREEN), true);
 		return 1;
+	}
+
+	private static int report(CommandSourceStack source, @Nullable String errorKey, String successKey, Object... args) {
+		return errorKey != null ? reportError(source, errorKey) : reportSuccess(source, successKey, args);
+	}
+
+	// --- Autocompletado ---------------------------------------------------------
+
+	private enum NameFilter {
+		ALL,
+		DISCONNECTED,
+		CONNECTED,
+		RUNNING,
+		PAUSED,
+		ACTIVE
+	}
+
+	private static SuggestionProvider<CommandSourceStack> suggestNames(NameFilter filter) {
+		return (ctx, builder) -> {
+			NpcManager manager = manager(ctx.getSource());
+			List<String> names = new ArrayList<>();
+			for (NpcDefinition definition : manager.store().all()) {
+				if (accepts(manager, definition, filter)) {
+					names.add(definition.name());
+				}
+			}
+			return SharedSuggestionProvider.suggest(names.stream(), builder);
+		};
+	}
+
+	private static boolean accepts(NpcManager manager, NpcDefinition definition, NameFilter filter) {
+		NpcPlayer npc = manager.online(definition.name());
+		boolean online = npc != null;
+		SequenceRunner runner = npc == null ? null : manager.runner(npc);
+		boolean running = runner != null && runner.state() == NpcRunState.RUNNING;
+		boolean paused = runner != null && runner.state() == NpcRunState.PAUSED;
+		return switch (filter) {
+			case ALL -> true;
+			case DISCONNECTED -> !online;
+			case CONNECTED -> online;
+			case RUNNING -> running;
+			case PAUSED -> paused;
+			case ACTIVE -> running || paused;
+		};
 	}
 }
