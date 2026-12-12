@@ -16,8 +16,12 @@ import net.minecraft.world.level.GameType;
 public class NpcSpawnGameTest {
 	private static final String NPC_NAME = "GameTestNpc";
 
-	@GameTest(maxTicks = 400)
+	@GameTest(maxTicks = 3000)
 	public void npcSpawnsAndIsImmortal(GameTestHelper helper) {
+		NpcTestSlot.acquire(helper, () -> spawnAndCheck(helper));
+	}
+
+	private static void spawnAndCheck(GameTestHelper helper) {
 		ServerLevel level = helper.getLevel();
 		MinecraftServer server = level.getServer();
 		NpcManager manager = NpcManager.get(server);
@@ -55,6 +59,7 @@ public class NpcSpawnGameTest {
 		helper.runAfterDelay(214, () -> {
 			helper.assertTrue(server.getPlayerList().getPlayer(npc.getUUID()) == null, "El NPC debe salir de la lista al desconectarse");
 			helper.assertTrue(server.getPlayerList().getPlayerCount() == playersBefore, "La cuenta de jugadores debe volver a su valor inicial");
+			NpcTestSlot.release(helper);
 			helper.succeed();
 		});
 	}

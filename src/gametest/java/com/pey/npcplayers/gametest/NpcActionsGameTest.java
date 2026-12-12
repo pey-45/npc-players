@@ -29,13 +29,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 
 public class NpcActionsGameTest {
-	/*
-	 * El servidor de pruebas tiene max-players = 1, así que cada prueba espera a que no haya
-	 * otro NPC conectado antes de aparecer el suyo.
-	 */
+	/* El servidor de pruebas tiene max-players = 1: cada prueba espera su turno con NpcTestSlot. */
 	private static final int TIMEOUT = 3000;
-	/** NpcSpawnGameTest ocupa el único hueco de jugador hasta ~tick 214 y comprueba la cuenta. */
-	private static final int FIRST_SPAWN_TICK = 230;
 
 	/** Mensajes de chat de NPC contados por texto, para comprobar que cada paso Chat dice el mensaje una vez. */
 	private static final Map<String, Integer> CHAT_MESSAGES = new ConcurrentHashMap<>();
@@ -63,22 +58,7 @@ public class NpcActionsGameTest {
 
 	/** Ejecuta la acción cuando hay hueco de jugador; no hace aparecer a nadie por sí solo. */
 	private static void whenFree(GameTestHelper helper, String name, Runnable action) {
-		NpcManager manager = manager(helper);
-		MinecraftServer server = helper.getLevel().getServer();
-		if (helper.getTick() < FIRST_SPAWN_TICK) {
-			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
-			return;
-		}
-		if (manager.online(name) != null) {
-			manager.despawn(name);
-			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
-			return;
-		}
-		if (server.getPlayerList().getPlayerCount() >= server.getPlayerList().getMaxPlayers()) {
-			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
-			return;
-		}
-		action.run();
+		NpcTestSlot.acquire(helper, action);
 	}
 
 	private static NpcPlayer spawn(GameTestHelper helper, String name, BlockPos relative, float yaw, Sequence sequence) {
@@ -96,7 +76,7 @@ public class NpcActionsGameTest {
 	}
 
 	private static void finish(GameTestHelper helper, String name) {
-		manager(helper).despawn(name);
+		NpcTestSlot.release(helper);
 		helper.succeed();
 	}
 
@@ -182,13 +162,15 @@ public class NpcActionsGameTest {
 		onFree(helper, name, start, -90.0F, once(moveStep("east", 3.0)), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
-			helper.runAfterDelay(180, () -> {
+			// Se comprueba en cuanto termina la secuencia, sin depender de cuántos ticks tarde.
+			helper.succeedWhen(() -> {
+				helper.assertTrue(runner.state() != NpcRunState.PAUSED, "No debe pausarse, error " + runner.error());
+				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Aún no ha terminado");
 				double dx = npc.getX() - (absoluteStart.getX() + 0.5 + 3.0);
 				double dz = npc.getZ() - (absoluteStart.getZ() + 0.5);
 				helper.assertTrue(Math.sqrt(dx * dx + dz * dz) <= 0.5,
 						"Debe acabar junto al destino, está en " + npc.getX() + ", " + npc.getZ());
-				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Debe terminar, estado " + runner.state());
-				finish(helper, name);
+				NpcTestSlot.release(helper);
 			});
 		});
 	}

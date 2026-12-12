@@ -21,8 +21,10 @@ Resueltos (arreglos-f): en la ventana estrecha los botones del detalle quedan de
 lista queda dentro de su panel.
 
 ## Pruebas inestables
-- La prueba de juego `move_walks_to_destination` falla de vez en cuando (vista dos veces en unas diez ejecuciones), y al
-  no desconectar a su NPC arrastra al resto por el límite de 1 jugador. Conviene revisarla.
+Resuelto: las pruebas que conectan NPCs se turnaban con ticks fijos (`helper.getTick()`, que cuenta desde el inicio de
+cada prueba), así que a veces dos coincidían en el único hueco de jugador. Ahora usan `NpcTestSlot`, un turno común con
+latido: si una prueba falla, la siguiente desconecta a los NPCs que quedaron y sigue. Comprobado con 20 ejecuciones
+seguidas sin fallos y con un fallo provocado que no arrastra a las demás.
 
 ## Nota para probar a mano
 En este equipo, la app de escritorio de Claude tiene una ventana invisible, siempre encima, en la esquina superior derecha

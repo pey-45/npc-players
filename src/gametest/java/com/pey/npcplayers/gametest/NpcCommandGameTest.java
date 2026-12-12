@@ -28,29 +28,17 @@ public class NpcCommandGameTest {
 	 * espera a que no haya otro conectado, igual que NpcActionsGameTest.
 	 */
 	private static final int TIMEOUT = 3000;
-	/** NpcSpawnGameTest ocupa el único hueco de jugador hasta ~tick 214. */
-	private static final int FIRST_SPAWN_TICK = 230;
 
 	private static NpcManager manager(GameTestHelper helper) {
 		return NpcManager.get(helper.getLevel().getServer());
 	}
 
 	private static void spawnWhenFree(GameTestHelper helper, String name, Consumer<NpcPlayer> action) {
+		NpcTestSlot.acquire(helper, () -> spawnNow(helper, name, action));
+	}
+
+	private static void spawnNow(GameTestHelper helper, String name, Consumer<NpcPlayer> action) {
 		NpcManager manager = manager(helper);
-		MinecraftServer server = helper.getLevel().getServer();
-		if (helper.getTick() < FIRST_SPAWN_TICK) {
-			helper.runAfterDelay(1, () -> spawnWhenFree(helper, name, action));
-			return;
-		}
-		if (manager.online(name) != null) {
-			manager.despawn(name);
-			helper.runAfterDelay(1, () -> spawnWhenFree(helper, name, action));
-			return;
-		}
-		if (server.getPlayerList().getPlayerCount() >= server.getPlayerList().getMaxPlayers()) {
-			helper.runAfterDelay(1, () -> spawnWhenFree(helper, name, action));
-			return;
-		}
 		manager.delete(name);
 		ServerLevel level = helper.getLevel();
 		BlockPos spawn = helper.absolutePos(new BlockPos(2, 2, 4));
