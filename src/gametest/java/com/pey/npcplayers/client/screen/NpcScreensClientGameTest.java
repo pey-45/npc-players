@@ -10,6 +10,7 @@ import com.pey.npcplayers.client.net.ClientNpcState.ImportPreviewView;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcListData;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcSummary;
 import com.pey.npcplayers.client.net.ClientNpcState.TemplateView;
+import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcRunState;
 import com.pey.npcplayers.model.RepeatMode;
@@ -22,6 +23,7 @@ import com.pey.npcplayers.npc.NpcPlayer;
 import com.pey.npcplayers.store.NpcJson;
 import java.io.IOException;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,6 +34,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.components.AbstractSelectionList;
+import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
@@ -297,6 +300,63 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			}
 		});
 		LOGGER.info("Gestor: el nombre usa el ancho restante de la fila");
+	}
+
+	/** Los botones del detalle y la barra de la lista deben quedar dentro de sus paneles. */
+	private void verifyManagerPanelBounds(ClientGameTestContext context) {
+		loadState(5, true);
+		context.setScreen(ManagerScreen::new);
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			Screen screen = client.gui.screen();
+			if (!(screen instanceof ManagerScreen)) {
+				throw new AssertionError("El gestor no se abrió para comprobar el diseño");
+			}
+			UiLayout.Area area = UiLayout.content(client.getWindow().getGuiScaledWidth(),
+					client.getWindow().getGuiScaledHeight(), 900);
+			int listWidth = Math.max(128, Math.min(330, area.width() * 38 / 100));
+			int detailX = area.x() + listWidth + 10;
+			for (GuiEventListener child : screen.children()) {
+				if (!(child instanceof Button button) || !button.visible) {
+					continue;
+				}
+				ScreenRectangle rectangle = button.getRectangle();
+				if (rectangle.left() < detailX || rectangle.top() < area.y() || rectangle.top() >= area.bottom()) {
+					continue;
+				}
+				if (rectangle.bottom() > area.bottom() - 6) {
+					throw new AssertionError("El botón «" + button.getMessage().getString()
+							+ "» invade el borde inferior del panel: " + rectangle.bottom() + " > "
+							+ (area.bottom() - 6));
+				}
+			}
+			ObjectSelectionList<?> list = findObjectList(screen);
+			if (list == null) {
+				throw new AssertionError("El gestor no tiene lista de NPCs");
+			}
+			int barX = scrollBarX(list);
+			if (barX < list.getX() || barX + list.scrollbarWidth() > list.getRight()) {
+				throw new AssertionError("La barra de la lista se sale del panel: " + barX + ".."
+						+ (barX + list.scrollbarWidth()) + " fuera de " + list.getX() + ".." + list.getRight());
+			}
+			if (list.getRowRight() > barX - 2) {
+				throw new AssertionError("Las filas pisan la barra: filas hasta " + list.getRowRight()
+						+ ", barra desde " + barX);
+			}
+		});
+		LOGGER.info("Gestor: botones y barra dentro de los paneles ({}x{})",
+				context.computeOnClient(client -> client.getWindow().getGuiScaledWidth()),
+				context.computeOnClient(client -> client.getWindow().getGuiScaledHeight()));
+	}
+
+	private static int scrollBarX(ObjectSelectionList<?> list) {
+		try {
+			Method method = AbstractScrollArea.class.getDeclaredMethod("scrollBarX");
+			method.setAccessible(true);
+			return (int) method.invoke(list);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("No se pudo leer la posición de la barra de la lista", e);
+		}
 	}
 
 	/** Al cambiar de fila, los botones deben reflejar el NPC nuevo sin esperar al servidor. */
@@ -605,6 +665,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			}
 		});
 		captureAll(context, suffix);
+		verifyManagerPanelBounds(context);
 	}
 
 	/** Capturas del gestor con la escala automática de una ventana grande (entra en modo compacto). */
@@ -634,6 +695,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				screen -> ((ManagerScreen) screen).selectNpc(LONG_NAME));
 		loadStatePausedFirst();
 		capture(context, "gestor-pausa" + suffix, ManagerScreen::new);
+		verifyManagerPanelBounds(context);
 	}
 
 	private void applyClickSize(ClientGameTestContext context, int windowWidth, int windowHeight, int guiScale,

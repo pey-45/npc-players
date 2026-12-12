@@ -134,7 +134,7 @@ public final class ManagerScreen extends NpcScreen {
 				this.infoY = this.top + 39;
 				this.rowStride = 20;
 				this.buttonHeight = 18;
-				runY = this.infoY + 32;
+				runY = this.infoY + 30;
 			} else {
 				this.titleY = this.top + 4;
 				this.statusY = this.top + 24;
@@ -184,6 +184,13 @@ public final class ManagerScreen extends NpcScreen {
 
 		int npcY = runY + runRowHeight + (this.tight ? 4 : this.compact ? 6 : 21);
 		int npcColumns = innerWidth >= 250 ? 3 : 2;
+		// Deja 6 px de hueco hasta el borde (8 hasta el exterior): si las filas no caben, sube la rejilla.
+		int npcRows = npcColumns == 3 ? 2 : 3;
+		int npcBottom = npcY + (npcRows - 1) * this.rowStride + this.buttonHeight;
+		int overflow = npcBottom - (this.bottom - 8);
+		if (overflow > 0) {
+			npcY -= overflow;
+		}
 		this.npcLabelY = npcY - (this.compact ? 11 : 13);
 		int npcWidth = UiLayout.buttonWidth(innerWidth, npcColumns, GAP);
 		if (npcColumns == 3) {
@@ -779,8 +786,20 @@ public final class ManagerScreen extends NpcScreen {
 		}
 
 		@Override
+		protected int scrollBarX() {
+			// Dentro del panel de la lista, pegada a su borde derecho interior.
+			return this.getRight() - this.scrollbarWidth();
+		}
+
+		@Override
+		public int getRowLeft() {
+			// Filas alineadas a la izquierda para que la barra no las pise.
+			return this.getX() + 2;
+		}
+
+		@Override
 		public int getRowWidth() {
-			return Math.max(120, this.getWidth() - 4);
+			return Math.max(40, this.getWidth() - 10);
 		}
 	}
 
