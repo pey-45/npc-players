@@ -363,7 +363,12 @@ public final class NpcEditScreen extends NpcScreen {
 	protected void refresh() {
 		ClientNpcState.ResultView result = this.pollResult();
 		if (result != null) {
-			this.handleResult(result, this::goBack);
+			this.handleResult(result, () -> {
+				if (this.parent instanceof ManagerScreen manager && this.draft != null) {
+					manager.selectNpc(this.draft.name());
+				}
+				this.goBack();
+			});
 		}
 	}
 

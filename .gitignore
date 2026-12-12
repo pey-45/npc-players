@@ -30,7 +30,7 @@ bin/
 
 # fabric
 
-run/
+/run/
 
 # java
 
@@ -42,4 +42,4 @@ replay_*.log
 # material de consulta local
 .ref/
 logs/
-run/
+/run/

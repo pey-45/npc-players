@@ -187,8 +187,8 @@ public final class AddStepScreen extends NpcScreen {
 					hovered ? UiColors.ROW_SELECTED_BORDER : UiColors.INPUT_BORDER);
 			graphics.text(AddStepScreen.this.font, this.name, this.getX() + 8, this.getY() + 8, UiColors.TEXT);
 			int lines = Math.max(1, (this.getHeight() - 28) / 9);
-			UiDraw.wrapped(graphics, AddStepScreen.this.font, this.description, this.getX() + 8, this.getY() + 24,
-					this.getWidth() - 16, UiColors.TEXT_SUBTITLE, lines);
+			UiDraw.wrappedEllipsized(graphics, AddStepScreen.this.font, this.description, this.getX() + 8,
+					this.getY() + 24, this.getWidth() - 16, UiColors.TEXT_SUBTITLE, lines);
 			if (hovered) {
 				graphics.requestCursor(com.mojang.blaze3d.platform.cursor.CursorTypes.POINTING_HAND);
 			}

@@ -79,6 +79,38 @@ public final class UiDraw {
 		return font.split(text, Math.max(1, width)).size() * 9;
 	}
 
+	/** Igual que {@link #wrapped} pero la última línea termina en «…» si el texto no cabe. */
+	public static int wrappedEllipsized(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y,
+			int width, int color, int maxLines) {
+		List<FormattedCharSequence> lines = font.split(text, Math.max(1, width));
+		int drawn = 0;
+		for (FormattedCharSequence line : lines) {
+			if (drawn >= maxLines) {
+				break;
+			}
+			if (drawn == maxLines - 1 && lines.size() > maxLines) {
+				String ellipsis = "…";
+				String cut = font.plainSubstrByWidth(plainText(line),
+						Math.max(0, width - font.width(ellipsis))) + ellipsis;
+				graphics.text(font, Component.literal(cut).withStyle(text.getStyle()), x, y, color);
+			} else {
+				graphics.text(font, line, x, y, color);
+			}
+			y += 9;
+			drawn++;
+		}
+		return y;
+	}
+
+	private static String plainText(FormattedCharSequence line) {
+		StringBuilder builder = new StringBuilder();
+		line.accept((index, style, codePoint) -> {
+			builder.appendCodePoint(codePoint);
+			return true;
+		});
+		return builder.toString();
+	}
+
 	public static String ellipsize(Font font, String text, int width) {
 		if (font.width(text) <= width) {
 			return text;

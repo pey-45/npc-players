@@ -1,19 +1,24 @@
 package com.pey.npcplayers.gametest;
 
 import com.google.gson.JsonObject;
+import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcRunState;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.model.Step;
+import com.pey.npcplayers.net.ServerNetHandlers;
 import com.pey.npcplayers.npc.NpcManager;
 import com.pey.npcplayers.npc.NpcPlayer;
 import com.pey.npcplayers.npc.SpawnResult;
 import com.pey.npcplayers.run.SequenceRunner;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -32,6 +37,17 @@ public class NpcActionsGameTest {
 	/** NpcSpawnGameTest ocupa el único hueco de jugador hasta ~tick 214 y comprueba la cuenta. */
 	private static final int FIRST_SPAWN_TICK = 230;
 
+	/** Mensajes de chat de NPC contados por texto, para comprobar que cada paso Chat dice el mensaje una vez. */
+	private static final Map<String, Integer> CHAT_MESSAGES = new ConcurrentHashMap<>();
+
+	static {
+		ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
+			if (sender instanceof NpcPlayer) {
+				CHAT_MESSAGES.merge(message.signedContent(), 1, Integer::sum);
+			}
+		});
+	}
+
 	private static Identifier id(String path) {
 		return Identifier.fromNamespaceAndPath("npcplayers", path);
 	}
@@ -42,22 +58,27 @@ public class NpcActionsGameTest {
 
 	private static void onFree(GameTestHelper helper, String name, BlockPos relative, float yaw, Sequence sequence,
 			Consumer<NpcPlayer> action) {
+		whenFree(helper, name, () -> action.accept(spawn(helper, name, relative, yaw, sequence)));
+	}
+
+	/** Ejecuta la acción cuando hay hueco de jugador; no hace aparecer a nadie por sí solo. */
+	private static void whenFree(GameTestHelper helper, String name, Runnable action) {
 		NpcManager manager = manager(helper);
 		MinecraftServer server = helper.getLevel().getServer();
 		if (helper.getTick() < FIRST_SPAWN_TICK) {
-			helper.runAfterDelay(1, () -> onFree(helper, name, relative, yaw, sequence, action));
+			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
 			return;
 		}
 		if (manager.online(name) != null) {
 			manager.despawn(name);
-			helper.runAfterDelay(1, () -> onFree(helper, name, relative, yaw, sequence, action));
+			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
 			return;
 		}
 		if (server.getPlayerList().getPlayerCount() >= server.getPlayerList().getMaxPlayers()) {
-			helper.runAfterDelay(1, () -> onFree(helper, name, relative, yaw, sequence, action));
+			helper.runAfterDelay(1, () -> whenFree(helper, name, action));
 			return;
 		}
-		action.accept(spawn(helper, name, relative, yaw, sequence));
+		action.run();
 	}
 
 	private static NpcPlayer spawn(GameTestHelper helper, String name, BlockPos relative, float yaw, Sequence sequence) {
@@ -124,6 +145,13 @@ public class NpcActionsGameTest {
 	private static Step chatCommandStep(String text) {
 		JsonObject params = new JsonObject();
 		params.addProperty("kind", "command");
+		params.addProperty("text", text);
+		return new Step(id("chat"), params);
+	}
+
+	private static Step chatMessageStep(String text) {
+		JsonObject params = new JsonObject();
+		params.addProperty("kind", "message");
 		params.addProperty("text", text);
 		return new Step(id("chat"), params);
 	}
@@ -286,6 +314,77 @@ public class NpcActionsGameTest {
 			helper.runAfterDelay(40, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Debe terminar, estado " + runner.state());
 				finish(helper, name);
+			});
+		});
+	}
+
+	/** Chat y Comando deben ejecutarse exactamente una vez por vuelta, no dos. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void chatAndCommandRunOncePerLoop(GameTestHelper helper) {
+		ground(helper);
+		String name = "ActOnce";
+		String chatMarker = "npcplayers-once-chat";
+		String commandMarker = "npcplayers-once-command";
+		Sequence sequence = new Sequence(RepeatMode.TIMES, 2, List.of(
+				waitStep(2), chatMessageStep(chatMarker), chatCommandStep("me " + commandMarker)));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.runAfterDelay(30, () -> {
+				int chats = CHAT_MESSAGES.getOrDefault(chatMarker, 0);
+				int commands = CHAT_MESSAGES.getOrDefault(commandMarker, 0);
+				NpcRunState state = runner.state();
+				int loop = runner.loop();
+				CHAT_MESSAGES.remove(chatMarker);
+				CHAT_MESSAGES.remove(commandMarker);
+				// Desconectar antes de comprobar: si falla, libera el único hueco de jugador.
+				manager(helper).despawn(name);
+				helper.assertTrue(chats == 2, "El paso Chat debe decir el mensaje una vez por vuelta (2), dijo " + chats);
+				helper.assertTrue(commands == 2,
+						"El paso Comando debe ejecutarse una vez por vuelta (2), ejecutó " + commands);
+				helper.assertTrue(loop == 2, "Deben ser 2 vueltas, son " + loop);
+				helper.assertTrue(state == NpcRunState.STOPPED, "Debe terminar, estado " + state);
+				helper.succeed();
+			});
+		});
+	}
+
+	/** Lo mismo cuando «Iniciar» es lo que hace aparecer al NPC: un mensaje y un comando, una sola vez. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void startSpawnsAndRunsOnce(GameTestHelper helper) {
+		ground(helper);
+		String name = "ActOnceSpawn";
+		String chatMarker = "npcplayers-start-chat";
+		String commandMarker = "npcplayers-start-command";
+		whenFree(helper, name, () -> {
+			NpcManager manager = manager(helper);
+			manager.delete(name);
+			ServerLevel level = helper.getLevel();
+			BlockPos absolute = helper.absolutePos(new BlockPos(2, 2, 4));
+			SavedPosition position = new SavedPosition(absolute.getX() + 0.5, absolute.getY(),
+					absolute.getZ() + 0.5, 0.0F, 0.0F, level.dimension().identifier().toString());
+			Sequence sequence = once(waitStep(2), chatMessageStep(chatMarker),
+					chatCommandStep("me " + commandMarker));
+			String error = manager.create(new NpcDefinition(name, position, sequence, null));
+			helper.assertTrue(error == null, "No se pudo crear " + name + ": " + error);
+
+			List<FieldError> errors = ServerNetHandlers.control(manager, name, "start");
+			helper.assertTrue(errors.isEmpty(), "Iniciar debe aparecer y arrancar: " + errors);
+			helper.assertTrue(manager.online(name) != null, "Iniciar debe hacer aparecer al NPC");
+			SequenceRunner runner = manager.runner(name);
+			helper.assertTrue(runner != null, "El NPC aparecido debe tener un runner");
+
+			helper.runAfterDelay(30, () -> {
+				int chats = CHAT_MESSAGES.getOrDefault(chatMarker, 0);
+				int commands = CHAT_MESSAGES.getOrDefault(commandMarker, 0);
+				NpcRunState state = runner.state();
+				CHAT_MESSAGES.remove(chatMarker);
+				CHAT_MESSAGES.remove(commandMarker);
+				manager.despawn(name);
+				helper.assertTrue(chats == 1, "El paso Chat debe decir el mensaje una sola vez, dijo " + chats);
+				helper.assertTrue(commands == 1, "El paso Comando debe ejecutarse una sola vez, ejecutó " + commands);
+				helper.assertTrue(state == NpcRunState.STOPPED, "Debe terminar, estado " + state);
+				helper.succeed();
 			});
 		});
 	}

@@ -43,6 +43,7 @@ public final class ManagerScreen extends NpcScreen {
 	private @Nullable String detailRequestId;
 	private @Nullable String detailTarget;
 	private @Nullable PendingOpen pendingOpen;
+	private @Nullable String pendingSelection;
 
 	private @Nullable Button startButton;
 	private @Nullable Button pauseButton;
@@ -105,8 +106,8 @@ public final class ManagerScreen extends NpcScreen {
 		this.detailWidth = area.width() - this.listWidth - gap;
 
 		int listHeight = this.bottom - this.top;
-		this.listWidget = new NpcListWidget(this.minecraft, this.listWidth - 8, listHeight - 8, this.top + 4, ROW_HEIGHT);
-		this.listWidget.updateSizeAndPosition(this.listWidth - 8, listHeight - 8, area.x() + 4, this.top + 4);
+		this.listWidget = new NpcListWidget(this.minecraft, this.listWidth - 4, listHeight - 8, this.top + 4, ROW_HEIGHT);
+		this.listWidget.updateSizeAndPosition(this.listWidth - 4, listHeight - 8, area.x() + 2, this.top + 4);
 		this.addRenderableWidget(this.listWidget);
 
 		int innerX = this.detailX + 14;
@@ -266,17 +267,57 @@ public final class ManagerScreen extends NpcScreen {
 			return;
 		}
 		this.listWidget.setSummaries(data.npcs());
-		boolean found = false;
-		for (NpcSummary summary : data.npcs()) {
-			if (summary.name().equals(this.selectedName)) {
-				found = true;
-				break;
+		if (this.pendingSelection != null) {
+			if (exists(data, this.pendingSelection)) {
+				this.selectedName = this.pendingSelection;
+				this.pendingSelection = null;
+			} else {
+				// Todavía no ha llegado el NPC nuevo: no cambies la selección.
+				this.listWidget.select(this.selectedName);
+				return;
 			}
 		}
+		boolean found = exists(data, this.selectedName);
 		if (!found) {
 			this.selectedName = data.npcs().isEmpty() ? "" : data.npcs().getFirst().name();
 		}
 		this.listWidget.select(this.selectedName);
+	}
+
+	private static boolean exists(NpcListData data, String name) {
+		for (NpcSummary summary : data.npcs()) {
+			if (summary.name().equals(name)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Selecciona un NPC aunque todavía no haya llegado en la lista (tras crearlo o renombrarlo). */
+	void selectNpc(String name) {
+		if (name == null || name.isEmpty()) {
+			return;
+		}
+		this.pendingSelection = name;
+		NpcListData data = ClientNpcState.list();
+		if (data != null && exists(data, name)) {
+			this.selectedName = name;
+			this.pendingSelection = null;
+		}
+		if (this.listWidget != null) {
+			this.listWidget.select(this.selectedName);
+		}
+		if (data != null) {
+			this.updateButtons(data);
+		}
+	}
+
+	/** Recalcula los botones con el estado actual (por ejemplo al cambiar de NPC en la lista). */
+	private void updateButtons() {
+		NpcListData data = ClientNpcState.list();
+		if (data != null) {
+			this.updateButtons(data);
+		}
 	}
 
 	private void updateButtons(NpcListData data) {
@@ -497,16 +538,12 @@ public final class ManagerScreen extends NpcScreen {
 				NpcScreenText.count(online, "npcplayers.common.online"));
 		graphics.text(this.font, summaryText, area.right() - this.font.width(summaryText), 10,
 				UiColors.TEXT_SECONDARY);
-		this.drawErrorInHeader(graphics, area, this.selected(data));
+		this.drawErrorInHeader(graphics, area);
 		this.drawDetail(graphics, data);
 	}
 
-	private void drawErrorInHeader(GuiGraphicsExtractor graphics, UiLayout.Area area, @Nullable NpcSummary summary) {
-		Component error = this.generalError;
-		if (error == null && summary != null && !summary.error().isEmpty()) {
-			error = Component.translatable("npcplayers.screen.manager.detail.error",
-					Component.translatable(summary.error()));
-		}
+	private void drawErrorInHeader(GuiGraphicsExtractor graphics, UiLayout.Area area) {
+		Component error = this.displayedError();
 		if (error == null) {
 			return;
 		}
@@ -514,6 +551,17 @@ public final class ManagerScreen extends NpcScreen {
 		int available = Math.max(40, area.width() - titleWidth - 10);
 		Component cut = UiDraw.ellipsize(this.font, error, available);
 		graphics.text(this.font, cut, area.right() - this.font.width(cut), 19, UiColors.ERROR);
+	}
+
+	/** Error visible en la cabecera: primero el motivo del estado y luego un fallo de acción. */
+	@Nullable Component displayedError() {
+		NpcListData data = ClientNpcState.list();
+		NpcSummary summary = data == null ? null : this.selected(data);
+		if (summary != null && !summary.error().isEmpty()) {
+			return Component.translatable("npcplayers.screen.manager.detail.error",
+					Component.translatable(summary.error()));
+		}
+		return this.generalError;
 	}
 
 	private void drawEmpty(GuiGraphicsExtractor graphics, UiLayout.Area area) {
@@ -641,11 +689,12 @@ public final class ManagerScreen extends NpcScreen {
 			if (entry != null) {
 				selectedName = entry.summary.name();
 			}
+			ManagerScreen.this.updateButtons();
 		}
 
 		@Override
 		public int getRowWidth() {
-			return Math.max(120, this.getWidth() - 10);
+			return Math.max(120, this.getWidth() - 4);
 		}
 	}
 
@@ -675,13 +724,13 @@ public final class ManagerScreen extends NpcScreen {
 			ChatFormatting nameColor = offline ? ChatFormatting.GRAY : format;
 			Component state = Component.translatable(NpcScreenText.stateKey(this.summary.online(), this.summary.state()));
 			int stateWidth = ManagerScreen.this.font.width(state);
-			int nameWidth = Math.max(20, width - 16 - stateWidth);
+			int nameWidth = Math.max(20, width - 12 - stateWidth);
 			Component name = UiDraw.twoPartLine(ManagerScreen.this.font,
 					Component.literal(ManagerScreen.this.prefix + " ").withStyle(style -> style.withColor(format)),
 					Component.literal(this.summary.name()).withStyle(style -> style.withColor(nameColor)),
 					nameWidth);
-			graphics.text(ManagerScreen.this.font, name, x + 8, y + 7, UiColors.TEXT);
-			graphics.text(ManagerScreen.this.font, state, x + width - 8 - stateWidth, y + 7,
+			graphics.text(ManagerScreen.this.font, name, x + 6, y + 7, UiColors.TEXT);
+			graphics.text(ManagerScreen.this.font, state, x + width - 6 - stateWidth, y + 7,
 					NpcScreenText.stateColor(this.summary.online(), this.summary.state()));
 
 			Component subtitle;
@@ -696,8 +745,8 @@ public final class ManagerScreen extends NpcScreen {
 			} else {
 				subtitle = Component.translatable(NpcScreenText.subtitleKey(this.summary.online(), this.summary.state()));
 			}
-			graphics.text(ManagerScreen.this.font, UiDraw.ellipsize(ManagerScreen.this.font, subtitle, width - 16),
-					x + 8, y + 23, selected ? UiColors.TEXT_SUBTITLE : UiColors.TEXT_SECONDARY);
+			graphics.text(ManagerScreen.this.font, UiDraw.ellipsize(ManagerScreen.this.font, subtitle, width - 12),
+					x + 6, y + 23, selected ? UiColors.TEXT_SUBTITLE : UiColors.TEXT_SECONDARY);
 		}
 
 		@Override
