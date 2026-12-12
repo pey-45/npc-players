@@ -102,9 +102,14 @@ class NpcValidatorTest {
 
 	@Test
 	void validatesSteps() {
+		// Una acción desconocida no es un error: queda como paso «no disponible» y el runner se pausa en él.
 		NpcDefinition unknown = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, List.of(
 				new Step(Identifier.fromNamespaceAndPath("othermod", "desconocida"), new JsonObject()))));
-		assertTrue(has(NpcValidator.validate(unknown), "step.0", "npcplayers.error.unknown_action"));
+		assertFalse(has(NpcValidator.validate(unknown), "step.0", "npcplayers.error.unknown_action"));
+
+		NpcDefinition nullAction = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, List.of(
+				new Step(null, new JsonObject()))));
+		assertTrue(has(NpcValidator.validate(nullAction), "step.0", "npcplayers.error.unknown_action"));
 
 		JsonObject waitParams = new WaitAction().defaultParams();
 		waitParams.addProperty("ticks", 0);

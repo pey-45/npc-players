@@ -51,15 +51,18 @@ public final class NpcValidator {
 				Step step = steps.get(i);
 				String field = "step." + i;
 				Identifier id = step.action();
-				NpcAction action = id == null ? null : ActionRegistry.get(id);
-				if (action == null) {
-					List<Object> args = id == null ? List.of() : List.of(id.toString());
-					errors.add(new FieldError(field, "npcplayers.error.unknown_action", args));
+				if (id == null) {
+					errors.add(new FieldError(field, "npcplayers.error.unknown_action", List.of()));
 				} else {
-					JsonObject params = step.params() == null ? new JsonObject() : step.params();
-					String errorKey = action.validate(params);
-					if (errorKey != null) {
-						errors.add(new FieldError(field, errorKey));
+					// Una acción no registrada es un paso «no disponible» (R28): se conserva sin validar y el
+					// runner se pausa al llegar a él.
+					NpcAction action = ActionRegistry.get(id);
+					if (action != null) {
+						JsonObject params = step.params() == null ? new JsonObject() : step.params();
+						String errorKey = action.validate(params);
+						if (errorKey != null) {
+							errors.add(new FieldError(field, errorKey));
+						}
 					}
 				}
 			}

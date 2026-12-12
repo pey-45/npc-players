@@ -13,7 +13,7 @@ Pruebas automáticas que hay:
 | Tipo | Dónde | Cuántas |
 | --- | --- | --- |
 | Unitarias (JUnit) | `src/test` | 56 |
-| De juego, servidor | `src/gametest/.../gametest` | 52 |
+| De juego, servidor | `src/gametest/.../gametest` | 54 |
 | De juego, cliente | `NpcScreensClientGameTest` | 1, con decenas de clics y comprobaciones |
 
 Pruebas manuales:
@@ -32,7 +32,7 @@ Pruebas manuales:
 | R2 | Cuenta para dormir | ✅ | — | **A:** `npcCountsForSleeping`. |
 | R2 | Carga chunks | ✅ | — | **A:** `npcLoadsPlayerChunks`. |
 | R2 | Logros | ✅ | — | **A:** `advancementsCanBeAwarded`. |
-| R2 | Estadísticas | ⚠️ | — | **A:** `walkingCountsStats`, desactivada por el **fallo 1**: andar no suma estadísticas de movimiento. |
+| R2 | Estadísticas | ✅ | — | **A:** `walkingCountsStats`. El fallo 1 está corregido: andar ya suma `WALK_ONE_CM`. |
 | R3 | Inmortal y sin hambre | ✅ | ✅ | **A:** `npcSpawnsAndIsImmortal`, `survivesAndDoesNotGetHungry`.<br>**M:** sigue con 20 de vida entre slimes y zombis. |
 | R4 | Aparece en survival | ✅ | — | **A:** `survivesAndDoesNotGetHungry`. |
 | R5 | Prefijo y color | ✅ | ✅ | **A:** `npcIsInConfiguredTeam`.<br>**M:** «[NPC] Robo» en aqua sobre la cabeza, en el chat y en `/list`; cambio de color desde Configuración. |
@@ -58,7 +58,7 @@ Pruebas manuales:
 | R25 | Permisos de no operadores | ✅ | ✅ | **A:** `npcCannotUseMod`.<br>**M:** un no operador abre el gestor si está permitido; Configuración es solo de lectura («Only an operator can change the settings»); con `config nonops false` sale la pantalla «You cannot manage NPCs» y `/npc` no existe para él. |
 | R26 | Límite = máximo del servidor | ✅ | ✅ | **A:** `spawnFailsWhenServerIsFull`.<br>**M:** con 2 jugadores y 1 NPC en un servidor de 3, el segundo da «The server is full». |
 | R27 | Fabric 26.3 | ✅ | ✅ | Todo lo anterior corre en 26.3. |
-| R28 | Plantillas | ⚠️ | ✅ | **A:** `TemplateCodecTest`, `unknownStepPausesRun`; `templateWithUnknownStepPauses` desactivada por el **fallo 2**.<br>**M:** duplicar, exportar e importar. |
+| R28 | Plantillas | ✅ | ✅ | **A:** `TemplateCodecTest`, `templateWithUnknownStepPauses` (importa con un paso desconocido, que queda «no disponible» y pausa al llegar), `unknownStepPausesRun`. El fallo 2 está corregido.<br>**M:** duplicar, exportar e importar. |
 | R29 | Grabar acciones | — | — | Aplazado. |
 | R30 | Desconectar | ✅ | ✅ | **A:** `despawnHandlerRemovesPlayer`, `despawnWhileRunningCancelsRun`.<br>**M:** botón Desconectar y `npc despawn`. |
 | R31 | Borrar | ✅ | ✅ | **A:** `deleteWhileRunningRemovesEverything`.<br>**M:** con el NPC en marcha y objetos, avisa de las dos cosas y ofrece «Open inventory»; tras vaciarlo solo queda el primer aviso; al confirmar lo cancela, lo desconecta y lo borra. |
@@ -73,7 +73,7 @@ Otras comprobaciones:
 | Reinicio del servidor | — | ✅ | La definición y el inventario se conservan. El NPC no reaparece solo, como dice el plan. |
 | Otras dimensiones | ✅ | — | Nether y dimensión inexistente (`dimension_missing`). |
 
-## Fallos encontrados (sin corregir)
+## Fallos encontrados (corregidos el 13-12-2026)
 
 1. **R2: los NPCs no suman estadísticas de movimiento.**
    - **Causa:** Minecraft solo cuenta la distancia recorrida al recibir paquetes de movimiento del cliente

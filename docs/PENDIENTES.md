@@ -31,10 +31,10 @@ En este equipo, la app de escritorio de Claude tiene una ventana invisible, siem
 de la pantalla (unos 535×727 px). Los clics de computer use que caen ahí no llegan al juego. Para las pruebas, coloca la
 ventana del juego a la izquierda (por ejemplo, 1490×1110 en la posición 0,0).
 
-## Fallos encontrados en la ronda de cobertura (12-12-2026)
+## Fallos encontrados en la ronda de cobertura (12-12-2026) — RESUELTOS el 13-12-2026
 
 Detalle en `docs/COBERTURA.md`.
 
-1. R2: los NPCs no suman estadísticas de movimiento (`walkingCountsStats` desactivada).
+1. R2: los NPCs no suman estadísticas de movimiento — resuelto: `NpcPlayer.tick` llama a `checkMovementStatistics`.
 2. R28: importar una plantilla con acciones desconocidas se rechaza en vez de dejar pasos «no disponibles»
-   (`templateWithUnknownStepPauses` desactivada).
+   — resuelto: `NpcValidator` ya no rechaza acciones no registradas (`npc step add` sí).

@@ -237,10 +237,7 @@ public class NpcBehaviorGameTest {
 		});
 	}
 
-	// FALLO DEL MOD (R2 estadísticas): las estadísticas de movimiento solo se suman en
-	// ServerGamePacketListenerImpl.handleMovePlayer, que no existe para un NPC sin cliente. Un paso Mover no
-	// incrementa Stats.WALK_ONE_CM, así que la prueba queda desactivada.
-	// @GameTest(maxTicks = TIMEOUT)
+	@GameTest(maxTicks = TIMEOUT)
 	public void walkingCountsStats(GameTestHelper helper) {
 		ground(helper);
 		String name = "BehStats";
@@ -334,11 +331,7 @@ public class NpcBehaviorGameTest {
 		});
 	}
 
-	// FALLO DEL MOD (R28): ServerNetHandlers.importNpc valida la definición con NpcValidator y rechaza los pasos
-	// con acciones desconocidas con npcplayers.error.unknown_action, así que la plantilla no se puede importar
-	// aunque el preview y TemplateCodec.unavailableSteps sí la reconozcan. La prueba queda desactivada; el
-	// comportamiento del runner con esos pasos se comprueba en unknownStepPausesRun.
-	// @GameTest(maxTicks = TIMEOUT)
+	@GameTest(maxTicks = TIMEOUT)
 	public void templateWithUnknownStepPauses(GameTestHelper helper) {
 		ground(helper);
 		String name = "BehTpl";
@@ -396,8 +389,8 @@ public class NpcBehaviorGameTest {
 					"El paso desconocido debe figurar en el índice 1: "
 							+ TemplateCodec.unavailableSteps(decoded.def()));
 
-			// Se guarda la definición decodificada sin pasar por NpcValidator (la importación del gestor está
-			// desactivada por el fallo de la prueba anterior); así se comprueba qué hace el runner.
+			// Se guarda la definición decodificada directamente en el store (sin importar) para comprobar
+			// qué hace el runner al llegar al paso desconocido.
 			manager.store().put(new NpcDefinition(name, position, decoded.def().sequence(), null));
 			SpawnResult result = manager.spawn(name, null);
 			helper.assertTrue(result.success(), "El NPC con el paso desconocido debe aparecer: "

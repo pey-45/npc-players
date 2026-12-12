@@ -47,9 +47,20 @@ public class NpcPlayer extends ServerPlayer {
 			this.level().getChunkSource().move(this);
 		}
 		this.input.apply();
+		double startX = this.getX();
+		double startY = this.getY();
+		double startZ = this.getZ();
 		try {
 			super.tick();
 			this.doTick();
+			// Sin paquetes de cliente nadie cuenta la distancia recorrida; se hace aquí (R2).
+			// Un salto de más de 10 bloques en un tick es un teletransporte, no movimiento.
+			double dx = this.getX() - startX;
+			double dy = this.getY() - startY;
+			double dz = this.getZ() - startZ;
+			if (!this.isPassenger() && dx * dx + dy * dy + dz * dz < 100.0) {
+				this.checkMovementStatistics(dx, dy, dz);
+			}
 		} catch (NullPointerException ignored) {
 			// Igual que Carpet: algunos ports lanzan NPE transitorios al tickear jugadores falsos.
 		}
