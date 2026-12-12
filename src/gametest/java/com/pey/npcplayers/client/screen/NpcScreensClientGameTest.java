@@ -50,6 +50,8 @@ import org.slf4j.LoggerFactory;
 public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	private static final Logger LOGGER = LoggerFactory.getLogger("npcplayers-gametest");
 	private static final String SAMPLE_TEMPLATE = "npcplantilla:v1:eyJub21icmUiOiJHcmFuamVybyIsInBvc2ljaW9uIjpbMTIwLjUsNjQsLTM0MC41LDkwLDAsIm92ZXJ3b3JsZCJdLCJyZXBldGlyIjoic2llbXByZSIsInBhc29zIjpbXX0=";
+	/** Nombre de 16 caracteres: el máximo permitido. */
+	private static final String LONG_NAME = "GranjeroDelValle";
 	private static final java.nio.file.Path SCREENSHOT_DIR = FabricLoader.getInstance().getGameDir().toAbsolutePath()
 			.getParent().getParent().resolve("screenshots").resolve("client");
 	private static final String[] MANAGER_BUTTONS = {
@@ -90,9 +92,12 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 
 			// Capturas de diseño en los tres tamaños habituales.
 			applySize(context, 960, 720, 3, 320, 240, "-320");
-			applySize(context, 960, 540, 2, 480, 270, "-480");
-			applySize(context, 1024, 560, 2, 512, 280, "-512");
+			applySize(context, 1920, 1012, 4, 480, 253, "-480");
+			applySize(context, 2048, 1096, 4, 512, 274, "-512");
 			verifyListNameUsesFullWidth(context);
+
+			// El gestor real del informe: ventana grande con escala automática (compacto).
+			captureManagerAtAutoSize(context, 1862, 1387, 372, 277, "-1862");
 
 			// Clics reales en los tamaños del informe (el gestor maximizado usa escala automática).
 			applyClickSize(context, 2560, 1369, 0, "-auto");
@@ -268,7 +273,9 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		}
 	}
 
-	/** El nombre debe ocupar todo el ancho que deja el estado a la derecha. */
+	/**
+	 * El nombre debe ocupar todo el ancho que deje el estado a la derecha; si no cabe con el texto, solo el icono.
+	 */
 	private void verifyListNameUsesFullWidth(ClientGameTestContext context) {
 		loadState(5, true);
 		context.setScreen(ManagerScreen::new);
@@ -278,12 +285,15 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			if (list == null) {
 				throw new AssertionError("El gestor no tiene lista de NPCs");
 			}
-			int contentWidth = list.getRowWidth() - 4;
+			int textWidth = list.getRowWidth() - 4 - 12;
 			int stateWidth = client.font.width(Component.translatable("npcplayers.state.running"));
-			int nameWidth = contentWidth - 12 - stateWidth;
+			int iconWidth = client.font.width("●");
 			int needed = client.font.width("[NPC] ") + client.font.width("Granjero");
+			boolean withText = needed + 6 + stateWidth <= textWidth;
+			int nameWidth = textWidth - 6 - (withText ? stateWidth : iconWidth);
 			if (nameWidth < needed) {
-				throw new AssertionError("El nombre se recorta: " + nameWidth + " px para " + needed);
+				throw new AssertionError("El nombre se recorta: " + nameWidth + " px para " + needed
+						+ " (estado " + (withText ? "con texto" : "con icono") + ")");
 			}
 		});
 		LOGGER.info("Gestor: el nombre usa el ancho restante de la fila");
@@ -597,6 +607,35 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		captureAll(context, suffix);
 	}
 
+	/** Capturas del gestor con la escala automática de una ventana grande (entra en modo compacto). */
+	private void captureManagerAtAutoSize(ClientGameTestContext context, int windowWidth, int windowHeight,
+			int logicalWidth, int logicalHeight, String suffix) {
+		context.getInput().resizeWindow(windowWidth, windowHeight);
+		context.waitTicks(2);
+		context.runOnClient(client -> {
+			client.options.guiScale().set(0);
+			client.resizeGui();
+		});
+		context.waitTicks(5);
+		context.runOnClient(client -> {
+			int width = client.getWindow().getGuiScaledWidth();
+			int height = client.getWindow().getGuiScaledHeight();
+			LOGGER.info("Capturas {}: ventana {}x{} (real {}x{}) escala automática → lógico {}x{} (esperado {}x{})",
+					suffix, windowWidth, windowHeight, client.getWindow().getScreenWidth(),
+					client.getWindow().getScreenHeight(), width, height, logicalWidth, logicalHeight);
+			if (width > 480 || height > 320) {
+				throw new AssertionError("La ventana automática no entró en modo compacto: " + width + "x" + height);
+			}
+		});
+
+		loadState(5, true);
+		capture(context, "gestor" + suffix, ManagerScreen::new);
+		capture(context, "gestor-largo" + suffix, ManagerScreen::new,
+				screen -> ((ManagerScreen) screen).selectNpc(LONG_NAME));
+		loadStatePausedFirst();
+		capture(context, "gestor-pausa" + suffix, ManagerScreen::new);
+	}
+
 	private void applyClickSize(ClientGameTestContext context, int windowWidth, int windowHeight, int guiScale,
 			String suffix) {
 		context.getInput().resizeWindow(windowWidth, windowHeight);
@@ -634,6 +673,8 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		loadState(5, true);
 
 		capture(context, "gestor" + suffix, ManagerScreen::new);
+		capture(context, "gestor-largo" + suffix, ManagerScreen::new,
+				screen -> ((ManagerScreen) screen).selectNpc(LONG_NAME));
 
 		loadStateOne();
 		capture(context, "gestor-uno" + suffix, ManagerScreen::new);
@@ -729,7 +770,9 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				new NpcSummary("Pescador", true, "stopped", 0, 5, 0, "once", 1, "", fisher,
 						"npcplayers.action.wait", 0),
 				new NpcSummary("Guardia", false, "stopped", 0, 5, 0, "once", 1, "", guard,
-						"npcplayers.action.look", -1));
+						"npcplayers.action.look", -1),
+				new NpcSummary(LONG_NAME, false, "stopped", 0, 3, 0, "once", 1, "", guard,
+						"npcplayers.action.wait", -1));
 		ClientNpcState.loadForTest(listData(players, isOp, npcs, npcs), null, null, null);
 	}
 
