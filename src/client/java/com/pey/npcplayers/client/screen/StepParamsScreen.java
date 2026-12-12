@@ -6,7 +6,9 @@ import com.pey.npcplayers.action.ParamField;
 import com.pey.npcplayers.client.screen.ui.UiColors;
 import com.pey.npcplayers.client.screen.ui.UiDraw;
 import com.pey.npcplayers.client.screen.ui.UiLayout;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -34,11 +36,13 @@ public final class StepParamsScreen extends NpcScreen {
 	private @Nullable Button positionButton;
 	private @Nullable EditBox firstEdit;
 
+	private static final int PREVIEW_HEIGHT = 36;
 	private int panelX;
 	private int panelY;
 	private int innerX;
 	private int innerWidth;
 	private int contentBottom;
+	private int previewY;
 
 	public StepParamsScreen(Screen parent, NpcAction action, JsonObject initial, Consumer<JsonObject> onAccept) {
 		this(parent, action, initial, onAccept, null, null);
@@ -164,42 +168,101 @@ public final class StepParamsScreen extends NpcScreen {
 		return values;
 	}
 
-	/** Recoloca solo los campos visibles para que los ocultos no ocupen sitio. */
+	/** Filas compactas de dos columnas; la vista previa queda fija encima del pie. */
 	private void layout() {
 		Map<String, String> values = this.collectValues();
-		boolean positionVisible = this.hasVisiblePositionFields(values);
-		int y = this.panelY + 12;
-		if (positionVisible && this.positionButton != null) {
-			this.positionButton.visible = true;
-			this.positionButton.setX(this.innerX + this.innerWidth - 160);
-			this.positionButton.setY(this.panelY + 8);
-			y = this.panelY + 38;
-		} else if (this.positionButton != null) {
-			this.positionButton.visible = false;
-		}
-		this.labelY.clear();
+		List<ParamField> visible = new ArrayList<>();
 		for (ParamField field : this.action.fields()) {
 			AbstractWidget widget = this.widgets.get(field.key());
 			if (widget == null) {
 				continue;
 			}
-			boolean visible = FormParams.visible(field, values);
-			widget.visible = visible;
-			if (!visible) {
-				continue;
+			widget.visible = FormParams.visible(field, values);
+			if (widget.visible) {
+				visible.add(field);
 			}
-			widget.setX(this.innerX);
-			widget.setWidth(this.innerWidth);
-			if (field.type() == ParamField.Type.BOOL) {
+		}
+
+		this.labelY.clear();
+		int y = this.panelY + 6;
+		int i = 0;
+		boolean first = true;
+		while (i < visible.size()) {
+			ParamField field = visible.get(i);
+			List<ParamField> row = new ArrayList<>();
+			if (this.hasKeys(visible, i, "x", "y", "z")) {
+				row.add(visible.get(i));
+				row.add(visible.get(i + 1));
+				row.add(visible.get(i + 2));
+				i += 3;
+			} else if (this.hasKeys(visible, i, "yaw", "pitch")) {
+				row.add(visible.get(i));
+				row.add(visible.get(i + 1));
+				i += 2;
+			} else if (field.type() == ParamField.Type.BOOL || field.type() == ParamField.Type.TEXT || first) {
+				row.add(field);
+				i++;
+			} else {
+				ParamField next = i + 1 < visible.size() ? visible.get(i + 1) : null;
+				if (next != null && next.type() != ParamField.Type.BOOL && next.type() != ParamField.Type.TEXT) {
+					row.add(field);
+					row.add(next);
+					i += 2;
+				} else {
+					row.add(field);
+					i++;
+				}
+			}
+			first = false;
+
+			if (row.size() == 1 && row.getFirst().type() == ParamField.Type.BOOL) {
+				AbstractWidget widget = this.widgets.get(row.getFirst().key());
+				widget.setX(this.innerX);
+				widget.setWidth(this.innerWidth);
 				widget.setY(y);
-				y += 26;
+				y += 22;
 				continue;
 			}
-			this.labelY.put(field.key(), y);
-			widget.setY(y + 11);
-			y += 38;
+
+			int gap = 6;
+			int columnWidth = Math.max(40, (this.innerWidth - gap * (row.size() - 1)) / row.size());
+			for (int column = 0; column < row.size(); column++) {
+				ParamField item = row.get(column);
+				AbstractWidget widget = this.widgets.get(item.key());
+				widget.setX(this.innerX + column * (columnWidth + gap));
+				widget.setWidth(columnWidth);
+				widget.setY(y + 10);
+				this.labelY.put(item.key(), y);
+			}
+			y += 32;
 		}
 		this.contentBottom = y;
+
+		boolean positionVisible = this.hasVisiblePositionFields(values) && this.positionButton != null;
+		if (this.positionButton != null) {
+			this.positionButton.visible = positionVisible;
+			if (positionVisible) {
+				this.positionButton.setX(this.innerX + this.innerWidth - 170);
+				this.positionButton.setWidth(170);
+				this.positionButton.setY(4);
+			}
+		}
+		this.previewY = UiLayout.footerY(this.height) - 6 - PREVIEW_HEIGHT;
+	}
+
+	private boolean hasKeys(List<ParamField> fields, int start, String first, String... rest) {
+		if (start + rest.length >= fields.size()) {
+			return false;
+		}
+		if (!fields.get(start).key().equals(first)) {
+			return false;
+		}
+		for (int k = 0; k < rest.length; k++) {
+			if (start + k + 1 >= fields.size() || !fields.get(start + k + 1).key().equals(rest[k])) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	private boolean hasVisiblePositionFields(Map<String, String> values) {
@@ -289,9 +352,15 @@ public final class StepParamsScreen extends NpcScreen {
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		UiLayout.Area area = this.content(620);
+		this.layout();
 		UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		this.drawHeader(graphics, this.title, null);
+
+		boolean positionButtonVisible = this.positionButton != null && this.positionButton.visible;
+		int titleWidth = area.width() - (positionButtonVisible ? 174 : 0);
+		UiDraw.bigTitle(graphics, this.font,
+				UiDraw.ellipsize(this.font, this.title, Math.max(40, (int) (titleWidth / 1.5F))),
+				area.x(), 8, UiColors.TEXT);
 
 		for (ParamField field : this.fields.values()) {
 			AbstractWidget widget = this.widgets.get(field.key());
@@ -301,33 +370,40 @@ public final class StepParamsScreen extends NpcScreen {
 			}
 			Component label = Component.translatable("npcplayers.param." + this.action.id().getPath() + "."
 					+ field.key());
-			UiDraw.fieldLabel(graphics, this.font, label, this.innerX, y);
-			this.drawError(graphics, field.key(), this.innerX, y + 32);
+			UiDraw.fieldLabel(graphics, this.font, label, widget.getX(), y);
+			Component error = this.fieldErrors.get(field.key());
+			if (error != null) {
+				Component cut = UiDraw.ellipsize(this.font, error, Math.max(40, widget.getWidth()));
+				graphics.text(this.font, cut, widget.getX() + widget.getWidth() - this.font.width(cut), y,
+						UiColors.ERROR_TEXT);
+			}
 		}
 
-		int lastY = this.panelY + 12;
-		for (Integer value : this.labelY.values()) {
-			lastY = Math.max(lastY, value + 38);
-		}
-		lastY = Math.max(lastY, this.contentBottom);
-		int previewY = lastY + 4;
-		int previewHeight = 38;
-		UiDraw.notice(graphics, this.innerX, previewY, this.innerWidth, previewHeight, UiColors.PANEL_DARK,
+		UiDraw.notice(graphics, this.innerX, this.previewY, this.innerWidth, PREVIEW_HEIGHT, UiColors.PANEL_DARK,
 				UiColors.BORDER);
 		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.params.preview_label"),
-				this.innerX + 8, previewY + 6);
+				this.innerX + 8, this.previewY + 5);
 		Component previewText = this.preview == null
 				? Component.translatable("npcplayers.screen.params.no_preview")
 				: this.preview;
-		UiDraw.wrapped(graphics, this.font, previewText, this.innerX + 8, previewY + 18, this.innerWidth - 16,
+		UiDraw.wrapped(graphics, this.font, previewText, this.innerX + 8, this.previewY + 16, this.innerWidth - 16,
 				UiColors.TEXT, 2);
 
 		Component note = this.note();
-		if (note != null) {
-			UiDraw.wrapped(graphics, this.font, note, this.innerX, previewY + previewHeight + 8,
-					this.innerWidth, UiColors.TEXT_SECONDARY, 3);
+		int noteY = this.contentBottom + 2;
+		int noteLines = Math.max(0, (this.previewY - 13 - noteY) / 9);
+		if (note != null && noteLines > 0) {
+			UiDraw.wrapped(graphics, this.font, note, this.innerX, noteY, this.innerWidth,
+					UiColors.TEXT_SECONDARY, noteLines);
 		}
-		this.drawGeneralError(graphics, this.innerX, UiLayout.footerY(this.height) - 16, this.innerWidth);
+		this.drawGeneralErrorAt(graphics, this.innerX, this.previewY - 11, this.innerWidth);
+	}
+
+	private void drawGeneralErrorAt(GuiGraphicsExtractor graphics, int x, int y, int width) {
+		if (this.generalError != null) {
+			graphics.text(this.font, UiDraw.ellipsize(this.font, this.generalError, width), x, y,
+					UiColors.ERROR_TEXT);
+		}
 	}
 
 	private @Nullable Component note() {

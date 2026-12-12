@@ -88,14 +88,14 @@ public final class SpawnDialogScreen extends NpcScreen {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		graphics.text(this.font, this.title, this.panelX + 12, this.panelY + 12, UiColors.TEXT);
 		if (this.full) {
-			int noticeHeight = Math.max(30, UiDraw.wrappedHeight(this.font,
-					Component.translatable("npcplayers.screen.spawn.full", this.players, this.maxPlayers),
-					this.innerWidth - 16) + 12);
+			Component fullText = Component.translatable(
+					"npcplayers.screen.spawn.full." + (this.players == 1 ? "one" : "many"),
+					this.players, this.maxPlayers);
+			int noticeHeight = Math.max(30, UiDraw.wrappedHeight(this.font, fullText, this.innerWidth - 16) + 12);
 			UiDraw.notice(graphics, this.panelX + 12, this.panelY + 30, this.innerWidth, noticeHeight,
 					UiColors.WARN_BG, UiColors.WARN_BORDER);
-			UiDraw.wrapped(graphics, this.font,
-					Component.translatable("npcplayers.screen.spawn.full", this.players, this.maxPlayers),
-					this.panelX + 20, this.panelY + 37, this.innerWidth - 16, UiColors.WARN_TEXT, 3);
+			UiDraw.wrapped(graphics, this.font, fullText, this.panelX + 20, this.panelY + 37,
+					this.innerWidth - 16, UiColors.WARN_TEXT, 3);
 		} else {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.spawn.question"),
 					this.panelX + 12, this.panelY + 30, UiColors.TEXT_SECONDARY);
@@ -138,7 +138,7 @@ public final class SpawnDialogScreen extends NpcScreen {
 				return Component.translatable("npcplayers.screen.manager.detail.no_position");
 			}
 			return Component.translatable("npcplayers.screen.spawn.saved.detail",
-					NpcScreenText.formatPositionShort(summary.position()));
+					NpcScreenText.positionShort(summary.position()));
 		}
 
 		private Component hereDetail() {

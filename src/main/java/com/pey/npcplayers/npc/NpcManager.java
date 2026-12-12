@@ -185,25 +185,32 @@ public final class NpcManager {
 		if (npc == null) {
 			return false;
 		}
-		this.cancelRunner(npc);
-		this.team.remove(npc.getPlainTextName());
-		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
-			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
-				npc.connection.onDisconnect(new DisconnectionDetails(Component.translatable("npcplayers.npc.disconnected")));
-			}
-		}));
+		this.disconnectNpc(npc, new DisconnectionDetails(Component.translatable("npcplayers.npc.disconnected")));
 		return true;
 	}
 
 	/** Desconexión iniciada por el propio listener del NPC (inactividad o sesión duplicada). */
 	void disconnect(NpcPlayer npc, DisconnectionDetails details) {
+		this.disconnectNpc(npc, details);
+	}
+
+	/**
+	 * Desconecta al NPC cuanto antes: si ya estamos en el hilo del servidor se hace en el acto, para que el gestor
+	 * reciba la lista actualizada en el mismo tick (aunque el servidor integrado esté en pausa y no haya ticks).
+	 */
+	private void disconnectNpc(NpcPlayer npc, DisconnectionDetails details) {
 		this.cancelRunner(npc);
 		this.team.remove(npc.getPlainTextName());
-		this.server.schedule(new TickTask(this.server.getTickCount(), () -> {
+		Runnable disconnect = () -> {
 			if (this.server.getPlayerList().getPlayer(npc.getUUID()) != null) {
 				npc.connection.onDisconnect(details);
 			}
-		}));
+		};
+		if (this.server.isSameThread()) {
+			disconnect.run();
+		} else {
+			this.server.execute(disconnect);
+		}
 	}
 
 	public @Nullable NpcPlayer online(String name) {

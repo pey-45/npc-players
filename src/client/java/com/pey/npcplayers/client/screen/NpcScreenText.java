@@ -5,6 +5,10 @@ import com.pey.npcplayers.model.NpcNames;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
 import java.util.Locale;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import org.jspecify.annotations.Nullable;
 
 /** Textos y colores puros de las pantallas (sin widgets, para poder probarlos). */
 public final class NpcScreenText {
@@ -86,6 +90,36 @@ public final class NpcScreenText {
 		};
 	}
 
+	/** Resumen de la repetición con plural: «1 vez» / «N veces». */
+	public static Component repeatSummary(RepeatMode repeat, int times) {
+		return repeat == RepeatMode.TIMES
+				? count(times, "npcplayers.common.times")
+				: Component.translatable(repeatSummaryKey(repeat));
+	}
+
+	/** Texto con número y variantes .one/.many («1 paso» / «N pasos»). */
+	public static Component count(int amount, String keyBase) {
+		return Component.translatable(keyBase + (amount == 1 ? ".one" : ".many"), amount);
+	}
+
+	/** Color configurado del prefijo, con aguamarina como valor seguro. */
+	public static ChatFormatting displayColor(String color) {
+		ChatFormatting format = formatColor(color);
+		return format == null ? ChatFormatting.AQUA : format;
+	}
+
+	public static @Nullable ChatFormatting formatColor(String color) {
+		if (color == null) {
+			return null;
+		}
+		try {
+			ChatFormatting format = ChatFormatting.valueOf(color.toUpperCase(Locale.ROOT));
+			return format.ordinal() <= ChatFormatting.WHITE.ordinal() ? format : null;
+		} catch (IllegalArgumentException e) {
+			return null;
+		}
+	}
+
 	public static String formatNumber(double value) {
 		if (value == Math.rint(value) && Math.abs(value) < 1.0E15) {
 			return Long.toString((long) Math.rint(value));
@@ -105,24 +139,26 @@ public final class NpcScreenText {
 				+ " · " + position.dimension();
 	}
 
-	/** Posición con el nombre corto de la dimensión, para las filas de detalle. */
-	public static String formatPositionShort(SavedPosition position) {
+	/** Posición con la dimensión traducida, igual que en el editor. */
+	public static Component positionShort(SavedPosition position) {
 		if (position == null) {
-			return "";
+			return Component.empty();
 		}
-		return formatNumber(position.x()) + ", " + formatNumber(position.y()) + ", " + formatNumber(position.z())
-				+ " · " + shortDimension(position.dimension());
+		MutableComponent text = Component.literal(formatNumber(position.x()) + ", "
+				+ formatNumber(position.y()) + ", " + formatNumber(position.z()) + " · ");
+		return text.append(dimensionName(position.dimension()));
 	}
 
-	private static String shortDimension(String dimension) {
+	public static Component dimensionName(String dimension) {
 		if (dimension == null) {
-			return "";
+			return Component.empty();
 		}
 		return switch (dimension) {
-			case "minecraft:overworld" -> "Overworld";
-			case "minecraft:the_nether" -> "Nether";
-			case "minecraft:the_end" -> "End";
-			default -> dimension.contains(":") ? dimension.substring(dimension.indexOf(':') + 1) : dimension;
+			case "minecraft:overworld" -> Component.translatable("npcplayers.dimension.overworld.short");
+			case "minecraft:the_nether" -> Component.translatable("npcplayers.dimension.the_nether.short");
+			case "minecraft:the_end" -> Component.translatable("npcplayers.dimension.the_end.short");
+			default -> Component.literal(dimension.contains(":")
+					? dimension.substring(dimension.indexOf(':') + 1) : dimension);
 		};
 	}
 

@@ -23,6 +23,7 @@ public final class ExportScreen extends NpcScreen {
 	private int innerX;
 	private int innerWidth;
 	private int textY;
+	private int textHeight;
 
 	public ExportScreen(Screen parent, String name) {
 		super(Component.translatable("npcplayers.screen.export.title", name), parent);
@@ -40,7 +41,7 @@ public final class ExportScreen extends NpcScreen {
 		this.panelY = panel.y();
 		this.innerX = panel.x() + 14;
 		this.innerWidth = panel.width() - 28;
-		this.textY = this.panelY + 72;
+		this.textY = this.panelY + 56;
 		if (!this.requested) {
 			this.requested = true;
 			ClientNpcState.TemplateView cached = ClientNpcState.template();
@@ -53,6 +54,7 @@ public final class ExportScreen extends NpcScreen {
 			}
 		}
 		int footerY = this.panelY + panel.height() - 28;
+		this.textHeight = Math.max(40, footerY - 22 - this.textY);
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.goBack())
 				.bounds(panel.right() - 254, footerY, 120, 20)
@@ -97,19 +99,22 @@ public final class ExportScreen extends NpcScreen {
 		graphics.text(this.font, this.title, this.innerX, this.panelY + 12, UiColors.TEXT);
 		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.export.explain"),
 				this.innerX, this.panelY + 30, this.innerWidth, UiColors.TEXT_SUBTITLE, 3);
-		graphics.fill(this.innerX, this.textY, this.innerX + this.innerWidth, this.textY + 116, UiColors.INPUT_BG);
-		graphics.outline(this.innerX, this.textY, this.innerWidth, 116, UiColors.INPUT_BORDER);
+		graphics.fill(this.innerX, this.textY, this.innerX + this.innerWidth, this.textY + this.textHeight,
+				UiColors.INPUT_BG);
+		graphics.outline(this.innerX, this.textY, this.innerWidth, this.textHeight, UiColors.INPUT_BORDER);
 		if (this.text.isEmpty()) {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.export.loading"), this.innerX + 8,
 					this.textY + 8, UiColors.TEXT_SECONDARY);
 		} else {
+			int lines = Math.max(1, (this.textHeight - 16) / 9);
 			UiDraw.wrapped(graphics, this.font, Component.literal(this.text), this.innerX + 8, this.textY + 8,
-					this.innerWidth - 16, UiColors.TEXT_SUBTITLE, 11);
+					this.innerWidth - 16, UiColors.TEXT_SUBTITLE, lines);
 		}
+		int footerY = panel.y() + panel.height() - 28;
 		if (this.copied) {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.export.copied"), this.innerX,
-					panel.y() + panel.height() - 48, UiColors.RUNNING);
+					footerY - 14, UiColors.RUNNING);
 		}
-		this.drawGeneralError(graphics, this.innerX, panel.y() + panel.height() - 48, this.innerWidth);
+		this.drawGeneralError(graphics, this.innerX, footerY - 14, this.innerWidth);
 	}
 }

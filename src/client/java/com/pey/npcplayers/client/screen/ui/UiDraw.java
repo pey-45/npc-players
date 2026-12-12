@@ -42,6 +42,14 @@ public final class UiDraw {
 		sectionLabel(graphics, font, Component.literal(text), x, y);
 	}
 
+	/** Etiqueta de sección recortada al ancho disponible. */
+	public static void sectionLabel(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y,
+			int maxWidth) {
+		String upper = text.getString().toUpperCase(Locale.ROOT);
+		graphics.text(font, Component.literal(ellipsize(font, upper, maxWidth))
+				.withStyle(style -> style.withColor(UiColors.LABEL)), x, y, UiColors.LABEL);
+	}
+
 	public static void fieldLabel(GuiGraphicsExtractor graphics, Font font, Component text, int x, int y) {
 		sectionLabel(graphics, font, text, x, y);
 	}
@@ -89,6 +97,34 @@ public final class UiDraw {
 		int available = Math.max(0, width - font.width(ellipsis));
 		MutableComponent cut = Component.literal(font.plainSubstrByWidth(raw, available));
 		return cut.append(Component.literal(ellipsis).withStyle(style -> style.withColor(UiColors.TEXT_SECONDARY)));
+	}
+
+	/** Recorta conservando el estilo (color) del texto. */
+	public static Component ellipsizeStyled(Font font, Component text, int width) {
+		if (font.width(text) <= width) {
+			return text;
+		}
+		if (width <= 0) {
+			return Component.empty();
+		}
+		String ellipsis = "…";
+		int available = Math.max(0, width - font.width(ellipsis));
+		MutableComponent cut = Component.literal(font.plainSubstrByWidth(text.getString(), available))
+				.withStyle(text.getStyle());
+		return cut.append(Component.literal(ellipsis).withStyle(style -> style.withColor(UiColors.TEXT_SECONDARY)));
+	}
+
+	/** Une dos textos con estilo propio (prefijo y nombre) recortando por partes. */
+	public static Component twoPartLine(Font font, Component first, Component second, int width) {
+		if (width <= 0) {
+			return Component.empty();
+		}
+		if (font.width(first) >= width) {
+			return ellipsizeStyled(font, first, width);
+		}
+		MutableComponent line = Component.empty().append(first);
+		line.append(ellipsizeStyled(font, second, width - font.width(first)));
+		return line;
 	}
 
 	/** Título grande (escala 1,5) usado en las cabeceras. */

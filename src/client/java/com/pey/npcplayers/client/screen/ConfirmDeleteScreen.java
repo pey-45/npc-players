@@ -93,9 +93,9 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		graphics.text(this.font, this.title, this.innerX, this.panelY + 12, UiColors.TEXT);
 		int y = this.panelY + 32;
-		y = UiDraw.wrapped(graphics, this.font,
-				Component.translatable("npcplayers.screen.delete.message", this.summary.stepCount()),
-				this.innerX, y, this.innerWidth, UiColors.TEXT_SUBTITLE, 3) + 4;
+		y = UiDraw.wrapped(graphics, this.font, Component.translatable(
+				"npcplayers.screen.delete.message." + (this.summary.stepCount() == 1 ? "one" : "many"),
+				this.summary.stepCount()), this.innerX, y, this.innerWidth, UiColors.TEXT_SUBTITLE, 3) + 4;
 		if (this.summary.online() && "running".equals(this.summary.state())) {
 			int height = Math.max(30, UiDraw.wrappedHeight(this.font,
 					Component.translatable("npcplayers.screen.delete.running"), this.innerWidth - 16) + 12);
@@ -105,13 +105,12 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 			y += height + 4;
 		}
 		if (this.summary.occupiedSlots() > 0) {
-			int height = Math.max(30, UiDraw.wrappedHeight(this.font,
-					Component.translatable("npcplayers.screen.delete.inventory", this.summary.occupiedSlots()),
-					this.innerWidth - 16) + 12);
+			Component inventory = Component.translatable("npcplayers.screen.delete.inventory."
+					+ (this.summary.occupiedSlots() == 1 ? "one" : "many"), this.summary.occupiedSlots());
+			int height = Math.max(30, UiDraw.wrappedHeight(this.font, inventory, this.innerWidth - 16) + 12);
 			UiDraw.notice(graphics, this.innerX, y, this.innerWidth, height, UiColors.WARN_BG, UiColors.WARN_BORDER);
-			UiDraw.wrapped(graphics, this.font,
-					Component.translatable("npcplayers.screen.delete.inventory", this.summary.occupiedSlots()),
-					this.innerX + 8, y + 7, this.innerWidth - 16, UiColors.WARN_TEXT, 3);
+			UiDraw.wrapped(graphics, this.font, inventory, this.innerX + 8, y + 7, this.innerWidth - 16,
+					UiColors.WARN_TEXT, 3);
 		}
 		this.drawGeneralError(graphics, this.innerX, panel.y() + panel.height() - 48, this.innerWidth);
 	}

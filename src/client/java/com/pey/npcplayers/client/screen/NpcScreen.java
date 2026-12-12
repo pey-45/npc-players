@@ -33,6 +33,12 @@ public abstract class NpcScreen extends Screen {
 		this.afterBuild();
 	}
 
+	/** Las pantallas del mod no pausan la partida: la secuencia sigue mientras se gestiona. */
+	@Override
+	public boolean isPauseScreen() {
+		return false;
+	}
+
 	protected abstract void build();
 
 	protected void afterBuild() {
@@ -67,6 +73,22 @@ public abstract class NpcScreen extends Screen {
 		if (summary != null) {
 			graphics.text(this.font, summary, area.right() - this.font.width(summary), 12, UiColors.TEXT_SECONDARY);
 		}
+	}
+
+	/** Aviso de error en la cabecera, a la derecha del título y sin ocupar el formulario. */
+	protected void drawHeaderError(GuiGraphicsExtractor graphics, Component title, @Nullable Component error,
+			int maxWidth) {
+		if (error == null) {
+			return;
+		}
+		UiLayout.Area area = this.content(maxWidth);
+		int titleWidth = Math.round(this.font.width(title) * 1.5F);
+		int available = Math.max(0, area.width() - titleWidth - 10);
+		if (available <= 0) {
+			return;
+		}
+		Component message = UiDraw.ellipsize(this.font, error, available);
+		graphics.text(this.font, message, area.right() - this.font.width(message), 12, NpcScreenText.COLOR_ERROR);
 	}
 
 	@Override

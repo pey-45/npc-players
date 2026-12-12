@@ -13,7 +13,6 @@ import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.store.NpcJson;
 import java.util.List;
-import java.util.Locale;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -21,13 +20,11 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 /** Gestor de NPCs: lista a la izquierda y detalle del seleccionado a la derecha. */
 public final class ManagerScreen extends NpcScreen {
 	private int npcLabelY;
-	private int generalErrorY;
 	private static final int ROW_HEIGHT = 40;
 	private static final int GAP = 4;
 
@@ -41,6 +38,7 @@ public final class ManagerScreen extends NpcScreen {
 	private int detailWidth;
 	private int top;
 	private int bottom;
+	private boolean compact;
 
 	private @Nullable String detailRequestId;
 	private @Nullable String detailTarget;
@@ -99,7 +97,8 @@ public final class ManagerScreen extends NpcScreen {
 	private void buildFull(NpcListData data) {
 		UiLayout.Area area = this.content(900);
 		int gap = 10;
-		this.listWidth = Math.max(190, Math.min(330, area.width() * 38 / 100));
+		this.compact = area.height() < 230 || area.width() < 420;
+		this.listWidth = Math.max(140, Math.min(330, area.width() * 38 / 100));
 		this.top = area.y();
 		this.bottom = area.bottom();
 		this.detailX = area.x() + this.listWidth + gap;
@@ -110,19 +109,20 @@ public final class ManagerScreen extends NpcScreen {
 		this.listWidget.updateSizeAndPosition(this.listWidth - 8, listHeight - 8, area.x() + 4, this.top + 4);
 		this.addRenderableWidget(this.listWidget);
 
-		int spawnWidth = 110;
+		int innerX = this.detailX + 14;
+		int innerWidth = this.detailWidth - 28;
+		int spawnWidth = this.compact ? Math.min(100, Math.max(70, innerWidth / 2)) : 110;
+		int spawnY = this.top + (this.compact ? 8 : 12);
 		this.spawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.spawn"), button -> this.spawnSelected())
-				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, this.top + 12, spawnWidth, 20)
+				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, spawnY, spawnWidth, 20)
 				.build());
 		this.despawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.despawn"), button -> this.despawnSelected())
-				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, this.top + 12, spawnWidth, 20)
+				.bounds(this.detailX + this.detailWidth - 14 - spawnWidth, spawnY, spawnWidth, 20)
 				.build());
 
-		int innerX = this.detailX + 14;
-		int innerWidth = this.detailWidth - 28;
-		int runY = this.top + 107;
+		int runY = this.top + (this.compact ? 58 : 107);
 		int runButtonWidth = UiLayout.buttonWidth(innerWidth, 4, GAP);
 		boolean runOneRow = runButtonWidth >= 64;
 		int runRowHeight = runOneRow ? 20 : 44;
@@ -145,10 +145,9 @@ public final class ManagerScreen extends NpcScreen {
 					"npcplayers.screen.manager.cancel_run.short");
 		}
 
-		int npcY = runY + runRowHeight + 21;
+		int npcY = runY + runRowHeight + (this.compact ? 6 : 21);
 		int npcColumns = innerWidth >= 250 ? 3 : 2;
-		this.npcLabelY = npcY - 13;
-		this.generalErrorY = npcY + (npcColumns == 3 ? 2 : 3) * 24 + 2;
+		this.npcLabelY = npcY - (this.compact ? 11 : 13);
 		int npcWidth = UiLayout.buttonWidth(innerWidth, npcColumns, GAP);
 		if (npcColumns == 3) {
 			this.editButton = this.npcButton(innerX, npcY, npcWidth, 0, "npcplayers.screen.manager.edit", this::editSelected);
@@ -494,10 +493,27 @@ public final class ManagerScreen extends NpcScreen {
 		}
 		UiDraw.bigTitle(graphics, this.font, this.title, area.x(), 5, UiColors.TEXT);
 		Component summaryText = Component.translatable("npcplayers.screen.manager.summary",
-				data.npcs().size(), online);
+				NpcScreenText.count(data.npcs().size(), "npcplayers.common.npcs"),
+				NpcScreenText.count(online, "npcplayers.common.online"));
 		graphics.text(this.font, summaryText, area.right() - this.font.width(summaryText), 10,
 				UiColors.TEXT_SECONDARY);
+		this.drawErrorInHeader(graphics, area, this.selected(data));
 		this.drawDetail(graphics, data);
+	}
+
+	private void drawErrorInHeader(GuiGraphicsExtractor graphics, UiLayout.Area area, @Nullable NpcSummary summary) {
+		Component error = this.generalError;
+		if (error == null && summary != null && !summary.error().isEmpty()) {
+			error = Component.translatable("npcplayers.screen.manager.detail.error",
+					Component.translatable(summary.error()));
+		}
+		if (error == null) {
+			return;
+		}
+		int titleWidth = Math.round(this.font.width(this.title) * 1.5F);
+		int available = Math.max(40, area.width() - titleWidth - 10);
+		Component cut = UiDraw.ellipsize(this.font, error, available);
+		graphics.text(this.font, cut, area.right() - this.font.width(cut), 19, UiColors.ERROR);
 	}
 
 	private void drawEmpty(GuiGraphicsExtractor graphics, UiLayout.Area area) {
@@ -522,14 +538,17 @@ public final class ManagerScreen extends NpcScreen {
 			return;
 		}
 		int x = this.detailX + 14;
-		int y = this.top + 10;
 		int innerWidth = this.detailWidth - 28;
-		ChatFormatting format = parseColor(this.color);
-		MutableComponent name = Component.literal(this.prefix + " " + summary.name())
-				.withStyle(format == null ? ChatFormatting.WHITE : format);
-		UiDraw.bigTitle(graphics, this.font,
-				UiDraw.ellipsize(this.font, name, Math.max(60, (int) ((innerWidth - 130) / 1.5F))),
-				x, y, UiColors.TEXT);
+		int titleY = this.top + (this.compact ? 6 : 10);
+		int statusY = this.top + (this.compact ? 26 : 34);
+		int infoY = this.top + (this.compact ? 38 : 46);
+		int spawnWidth = this.compact ? Math.min(100, Math.max(70, innerWidth / 2)) : 110;
+		int nameWidth = Math.max(20, (int) ((innerWidth - spawnWidth - 8) / 1.5F));
+		ChatFormatting format = NpcScreenText.displayColor(this.color);
+		Component name = UiDraw.twoPartLine(this.font,
+				Component.literal(this.prefix + " ").withStyle(style -> style.withColor(format)),
+				Component.literal(summary.name()).withStyle(style -> style.withColor(format)), nameWidth);
+		UiDraw.bigTitle(graphics, this.font, name, x, titleY, UiColors.TEXT);
 
 		Component repeat = repeatText(summary.repeat(), summary.times());
 		String stateKey = NpcScreenText.detailStatusKey(summary.online(), summary.state());
@@ -542,51 +561,39 @@ public final class ManagerScreen extends NpcScreen {
 		} else {
 			status = Component.translatable(stateKey);
 		}
-		graphics.text(this.font, UiDraw.ellipsize(this.font, status, innerWidth), x, this.top + 34,
+		graphics.text(this.font, UiDraw.ellipsize(this.font, status, innerWidth), x, statusY,
 				NpcScreenText.stateColor(summary.online(), summary.state()));
 
-		int infoY = this.top + 46;
-		int column = innerWidth / 2;
+		int column = innerWidth * 58 / 100;
 		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.position"),
-				x, infoY);
+				x, infoY, column - 8);
 		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.sequence"),
-				x + column, infoY);
+				x + column, infoY, innerWidth - column - 4);
 		Component position = summary.position() == null
 				? Component.translatable("npcplayers.screen.manager.detail.no_position")
-				: Component.literal(NpcScreenText.formatPositionShort(summary.position()));
+				: NpcScreenText.positionShort(summary.position());
 		graphics.text(this.font, UiDraw.ellipsize(this.font, position, column - 12), x, infoY + 11, UiColors.TEXT);
-		graphics.text(this.font,
-				UiDraw.ellipsize(this.font, Component.translatable("npcplayers.screen.manager.detail.sequence_value",
-						summary.stepCount(), repeat), column - 12), x + column, infoY + 11, UiColors.TEXT);
+		Component sequenceText = Component.translatable("npcplayers.screen.manager.detail.sequence_value",
+				NpcScreenText.count(summary.stepCount(), "npcplayers.common.steps"), repeat);
+		graphics.text(this.font, UiDraw.ellipsize(this.font, sequenceText, column - 12), x + column, infoY + 11,
+				UiColors.TEXT);
 
-		if (!summary.error().isEmpty()) {
-			Component error = Component.translatable("npcplayers.screen.manager.detail.error",
-					Component.translatable(summary.error()));
-			UiDraw.wrapped(graphics, this.font, error, x, this.top + 70, innerWidth, UiColors.ERROR, 2);
+		if (!this.compact) {
+			UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.run"),
+					x, this.top + 94);
+			UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.npc"),
+					x, this.npcLabelY);
 		}
-		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.run"),
-				x, this.top + 94);
-		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.manager.section.npc"),
-				x, this.npcLabelY);
-		this.drawGeneralError(graphics, x, this.generalErrorY, innerWidth);
 	}
 
 	private static Component repeatText(String repeat, int times) {
 		if ("times".equals(repeat)) {
-			return Component.translatable(NpcScreenText.repeatSummaryKey(RepeatMode.TIMES), times);
+			return NpcScreenText.repeatSummary(RepeatMode.TIMES, times);
 		}
 		if ("forever".equals(repeat)) {
 			return Component.translatable(NpcScreenText.repeatSummaryKey(RepeatMode.FOREVER));
 		}
 		return Component.translatable(NpcScreenText.repeatSummaryKey(RepeatMode.ONCE));
-	}
-
-	private static @Nullable ChatFormatting parseColor(String color) {
-		try {
-			return ChatFormatting.valueOf(color.toUpperCase(Locale.ROOT));
-		} catch (IllegalArgumentException e) {
-			return null;
-		}
 	}
 
 	@Override
@@ -663,18 +670,17 @@ public final class ManagerScreen extends NpcScreen {
 				graphics.fill(x, y, x + width, y + height, UiColors.ROW_HOVER);
 			}
 
-			ChatFormatting format = parseColor(ManagerScreen.this.color);
+			ChatFormatting format = NpcScreenText.displayColor(ManagerScreen.this.color);
 			boolean offline = !this.summary.online();
-			MutableComponent name = Component.literal(ManagerScreen.this.prefix + " ").withStyle(style ->
-					style.withColor(UiColors.PREFIX));
-			name.append(Component.literal(this.summary.name()).withStyle(offline ? ChatFormatting.GRAY
-					: format == null ? ChatFormatting.WHITE : format));
-
+			ChatFormatting nameColor = offline ? ChatFormatting.GRAY : format;
 			Component state = Component.translatable(NpcScreenText.stateKey(this.summary.online(), this.summary.state()));
 			int stateWidth = ManagerScreen.this.font.width(state);
-			int nameWidth = Math.max(40, width - 20 - stateWidth - 8);
-			graphics.text(ManagerScreen.this.font, UiDraw.ellipsize(ManagerScreen.this.font, name, nameWidth),
-					x + 8, y + 7, UiColors.TEXT);
+			int nameWidth = Math.max(20, width - 16 - stateWidth);
+			Component name = UiDraw.twoPartLine(ManagerScreen.this.font,
+					Component.literal(ManagerScreen.this.prefix + " ").withStyle(style -> style.withColor(format)),
+					Component.literal(this.summary.name()).withStyle(style -> style.withColor(nameColor)),
+					nameWidth);
+			graphics.text(ManagerScreen.this.font, name, x + 8, y + 7, UiColors.TEXT);
 			graphics.text(ManagerScreen.this.font, state, x + width - 8 - stateWidth, y + 7,
 					NpcScreenText.stateColor(this.summary.online(), this.summary.state()));
 

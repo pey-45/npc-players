@@ -51,6 +51,20 @@ public final class NpcEditScreen extends NpcScreen {
 	private int panelY;
 	private int innerX;
 	private int innerWidth;
+	private int innerY;
+	private int nameLabelY;
+	private int nameFieldY;
+	private int nameErrorY;
+	private int positionHeaderY;
+	private int usePositionY;
+	private int coordinateLabelY;
+	private int coordinateFieldY;
+	private int coordinateErrorY;
+	private int angleLabelY;
+	private int angleFieldY;
+	private int angleErrorY;
+	private int sequenceY;
+	private int positionButtonWidth;
 
 	public NpcEditScreen(Screen parent, @Nullable NpcDefinition definition) {
 		super(Component.translatable(definition == null ? "npcplayers.screen.edit.title.new"
@@ -71,11 +85,11 @@ public final class NpcEditScreen extends NpcScreen {
 		this.panelY = area.y();
 		this.innerX = this.panelX + 12;
 		this.innerWidth = area.width() - 24;
+		this.computeLayout();
 		int nameWidth = Math.min(420, this.innerWidth);
-		int rowWidth = this.innerWidth;
-		int columnWidth = Math.max(70, (rowWidth - GAP * 2) / 3);
+		int columnWidth = Math.max(70, (this.innerWidth - GAP * 2) / 3);
 
-		this.nameBox = new EditBox(this.font, this.innerX, this.panelY + 50, nameWidth, FIELD_HEIGHT,
+		this.nameBox = new EditBox(this.font, this.innerX, this.nameFieldY, nameWidth, FIELD_HEIGHT,
 				Component.translatable("npcplayers.screen.edit.name"));
 		this.nameBox.setMaxLength(NpcNames.MAX);
 		this.nameBox.setValue(this.draft.name());
@@ -83,35 +97,36 @@ public final class NpcEditScreen extends NpcScreen {
 		this.nameBox.setResponder(value -> this.updateSaveState());
 		this.addRenderableWidget(this.nameBox);
 
-		int positionButtonWidth = Math.min(180, Math.max(120, this.innerWidth / 3));
+		this.positionButtonWidth = Math.min(170, Math.max(120, this.innerWidth / 2));
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.edit.use_my_position"),
 				button -> this.useMyPosition())
-				.bounds(this.innerX + this.innerWidth - positionButtonWidth, this.panelY + 86, positionButtonWidth, 20)
+				.bounds(this.innerX + this.innerWidth - this.positionButtonWidth, this.usePositionY,
+						this.positionButtonWidth, 20)
 				.build());
 
-		this.xBox = this.addCoordinateBox(this.innerX, this.panelY + 121, columnWidth,
+		this.xBox = this.addCoordinateBox(this.innerX, this.coordinateFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.x"), NpcScreenText.formatNumber(position.x()));
-		this.yBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.panelY + 121, columnWidth,
+		this.yBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.coordinateFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.y"), NpcScreenText.formatNumber(position.y()));
-		this.zBox = this.addCoordinateBox(this.innerX + (columnWidth + GAP) * 2, this.panelY + 121, columnWidth,
+		this.zBox = this.addCoordinateBox(this.innerX + (columnWidth + GAP) * 2, this.coordinateFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.z"), NpcScreenText.formatNumber(position.z()));
-		this.yawBox = this.addCoordinateBox(this.innerX, this.panelY + 165, columnWidth,
+		this.yawBox = this.addCoordinateBox(this.innerX, this.angleFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.yaw"), NpcScreenText.formatNumber(position.yaw()));
-		this.pitchBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.panelY + 165, columnWidth,
+		this.pitchBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.angleFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.pitch"), NpcScreenText.formatNumber(position.pitch()));
 
 		List<String> dimensions = this.knownDimensions(position.dimension());
-		this.dimensionButton = CycleButton.builder(NpcEditScreen::dimensionLabel, position.dimension())
+		this.dimensionButton = CycleButton.builder(NpcScreenText::dimensionName, position.dimension())
 				.withValues(dimensions)
 				.displayOnlyValue()
 				.withTooltip(value -> Tooltip.create(Component.literal(value)))
-				.create(this.innerX + (columnWidth + GAP) * 2, this.panelY + 165, columnWidth, 20,
+				.create(this.innerX + (columnWidth + GAP) * 2, this.angleFieldY, columnWidth, 20,
 						Component.translatable("npcplayers.screen.edit.dimension"));
 		this.addRenderableWidget(this.dimensionButton);
 
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.edit.edit_sequence"),
 				button -> this.openSequence())
-				.bounds(this.innerX + this.innerWidth - 150, this.panelY + 212, 140, 20)
+				.bounds(this.innerX + this.innerWidth - 150, this.sequenceY + 5, 140, 20)
 				.build());
 
 		int footerY = UiLayout.footerY(this.height);
@@ -124,6 +139,23 @@ public final class NpcEditScreen extends NpcScreen {
 				.bounds(this.panelX + area.width() - 120, footerY, 120, 20)
 				.build());
 		this.updateSaveState();
+	}
+
+	/** Filas compactas: etiqueta 10 + campo 20 + error 10, y bloque Secuencia de 30. */
+	private void computeLayout() {
+		this.innerY = this.panelY + 6;
+		this.nameLabelY = this.innerY;
+		this.nameFieldY = this.nameLabelY + 10;
+		this.nameErrorY = this.nameFieldY + FIELD_HEIGHT;
+		this.positionHeaderY = this.nameErrorY + 11;
+		this.usePositionY = this.positionHeaderY - 4;
+		this.coordinateLabelY = this.positionHeaderY + 18;
+		this.coordinateFieldY = this.coordinateLabelY + 10;
+		this.coordinateErrorY = this.coordinateFieldY + FIELD_HEIGHT;
+		this.angleLabelY = this.coordinateErrorY + 10;
+		this.angleFieldY = this.angleLabelY + 10;
+		this.angleErrorY = this.angleFieldY + FIELD_HEIGHT;
+		this.sequenceY = this.angleErrorY + 10;
 	}
 
 	private EditBox addCoordinateBox(int x, int y, int width, Component narration, String value) {
@@ -171,15 +203,6 @@ public final class NpcEditScreen extends NpcScreen {
 		}
 		ids.addAll(this.serverDimensions());
 		return new ArrayList<>(ids);
-	}
-
-	private static Component dimensionLabel(String id) {
-		return switch (id) {
-			case "minecraft:overworld" -> Component.translatable("npcplayers.dimension.overworld.short");
-			case "minecraft:the_nether" -> Component.translatable("npcplayers.dimension.the_nether.short");
-			case "minecraft:the_end" -> Component.translatable("npcplayers.dimension.the_end.short");
-			default -> Component.literal(id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id);
-		};
 	}
 
 	private void useMyPosition() {
@@ -364,82 +387,94 @@ public final class NpcEditScreen extends NpcScreen {
 		return error != null ? error : this.localErrors.get(field);
 	}
 
-	private void drawFieldError(GuiGraphicsExtractor graphics, String field, int x, int y) {
+	private void drawFieldError(GuiGraphicsExtractor graphics, String field, int x, int y, int maxWidth) {
 		Component error = this.fieldError(field);
 		if (error != null) {
-			graphics.text(this.font, UiDraw.ellipsize(this.font, error, this.innerWidth), x, y, UiColors.ERROR_TEXT);
+			graphics.text(this.font, UiDraw.ellipsize(this.font, error, maxWidth), x, y, UiColors.ERROR_TEXT);
 		}
+	}
+
+	private @Nullable Component headerError() {
+		if (this.generalError != null) {
+			return this.generalError;
+		}
+		if (!this.fieldErrors.isEmpty() || !this.localErrors.isEmpty()) {
+			return Component.translatable("npcplayers.screen.edit.error_banner");
+		}
+		return null;
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		UiLayout.Area area = this.content(620);
 		UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
-		graphics.fill(this.innerX, this.panelY + 198, this.innerX + this.innerWidth, this.panelY + 238,
-				UiColors.PANEL_DARK);
-		graphics.outline(this.innerX, this.panelY + 198, this.innerWidth, 40, UiColors.BORDER);
+		UiDraw.notice(graphics, this.innerX, this.sequenceY, this.innerWidth, 30, UiColors.PANEL_DARK, UiColors.BORDER);
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 
-		Component subtitle = this.creating ? Component.translatable("npcplayers.screen.edit.subtitle.new") : null;
-		this.drawHeader(graphics, this.title, subtitle);
-
-		if (!this.fieldErrors.isEmpty() || !this.localErrors.isEmpty()) {
-			UiDraw.notice(graphics, this.innerX, this.panelY + 8, this.innerWidth, 22,
-					UiColors.ERROR_BG, UiColors.ERROR_BORDER);
-			graphics.text(this.font, Component.translatable("npcplayers.screen.edit.error_banner"), this.innerX + 8,
-					this.panelY + 15, UiColors.ERROR_TEXT);
-		}
+		this.drawHeader(graphics, this.title, null);
+		this.drawHeaderError(graphics, this.title, this.headerError(), 620);
 
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.name"), this.innerX,
-				this.panelY + 38);
+				this.nameLabelY);
+		int nameTextWidth = Math.max(60, this.innerWidth - this.positionButtonWidth - 10);
 		if (this.fieldError("name") != null) {
-			this.drawFieldError(graphics, "name", this.innerX, this.panelY + 73);
+			this.drawFieldError(graphics, "name", this.innerX, this.nameErrorY, nameTextWidth);
 		} else {
-			String prefix = this.prefixFromState();
+			Component prefix = Component.literal(this.prefixFromState())
+					.withStyle(style -> style.withColor(NpcScreenText.displayColor(this.colorFromState())));
 			Component hint = Component.translatable("npcplayers.screen.edit.name_hint", prefix);
-			graphics.text(this.font, UiDraw.ellipsize(this.font, hint, this.innerWidth), this.innerX,
-					this.panelY + 73, UiColors.TEXT_SECONDARY);
+			graphics.text(this.font, UiDraw.ellipsize(this.font, hint, nameTextWidth), this.innerX,
+					this.nameErrorY, UiColors.TEXT_SECONDARY);
 		}
 
 		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.position"),
-				this.innerX, this.panelY + 90);
+				this.innerX, this.positionHeaderY);
 
 		int columnWidth = Math.max(70, (this.innerWidth - GAP * 2) / 3);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.x"), this.innerX,
-				this.panelY + 110);
+				this.coordinateLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.y"),
-				this.innerX + columnWidth + GAP, this.panelY + 110);
+				this.innerX + columnWidth + GAP, this.coordinateLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.z"),
-				this.innerX + (columnWidth + GAP) * 2, this.panelY + 110);
-		this.drawFieldError(graphics, "x", this.innerX, this.panelY + 142);
-		this.drawFieldError(graphics, "y", this.innerX + columnWidth + GAP, this.panelY + 142);
-		this.drawFieldError(graphics, "z", this.innerX + (columnWidth + GAP) * 2, this.panelY + 142);
+				this.innerX + (columnWidth + GAP) * 2, this.coordinateLabelY);
+		this.drawFieldError(graphics, "x", this.innerX, this.coordinateErrorY, columnWidth);
+		this.drawFieldError(graphics, "y", this.innerX + columnWidth + GAP, this.coordinateErrorY, columnWidth);
+		this.drawFieldError(graphics, "z", this.innerX + (columnWidth + GAP) * 2, this.coordinateErrorY,
+				columnWidth);
 
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.yaw"), this.innerX,
-				this.panelY + 154);
+				this.angleLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.pitch"),
-				this.innerX + columnWidth + GAP, this.panelY + 154);
+				this.innerX + columnWidth + GAP, this.angleLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.dimension"),
-				this.innerX + (columnWidth + GAP) * 2, this.panelY + 154);
-		this.drawFieldError(graphics, "yaw", this.innerX, this.panelY + 186);
-		this.drawFieldError(graphics, "pitch", this.innerX + columnWidth + GAP, this.panelY + 186);
-		this.drawFieldError(graphics, "dimension", this.innerX + (columnWidth + GAP) * 2, this.panelY + 186);
+				this.innerX + (columnWidth + GAP) * 2, this.angleLabelY);
+		this.drawFieldError(graphics, "yaw", this.innerX, this.angleErrorY, columnWidth);
+		this.drawFieldError(graphics, "pitch", this.innerX + columnWidth + GAP, this.angleErrorY, columnWidth);
+		this.drawFieldError(graphics, "dimension", this.innerX + (columnWidth + GAP) * 2, this.angleErrorY,
+				columnWidth);
 
 		Sequence sequence = this.draft == null ? Sequence.empty() : this.draft.sequence();
 		Component steps = sequence.steps().isEmpty()
 				? Component.translatable("npcplayers.screen.edit.no_steps")
-				: Component.translatable("npcplayers.screen.edit.steps", sequence.steps().size());
+				: NpcScreenText.count(sequence.steps().size(), "npcplayers.common.steps");
 		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.sequence_label"),
-				this.innerX + 8, this.panelY + 205);
+				this.innerX + 8, this.sequenceY + 4);
 		graphics.text(this.font, UiDraw.ellipsize(this.font, steps, Math.max(60, this.innerWidth - 178)),
-				this.innerX + 8, this.panelY + 220, UiColors.TEXT);
-		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.edit.note"), this.innerX,
-				this.panelY + 246, this.innerWidth, UiColors.TEXT_SECONDARY, 3);
-		this.drawGeneralError(graphics, this.innerX, this.panelY + 272, this.innerWidth);
+				this.innerX + 8, this.sequenceY + 15, UiColors.TEXT);
+		int noteY = this.sequenceY + 32;
+		if (noteY + 18 <= this.content(620).bottom()) {
+			UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.edit.note"), this.innerX,
+					noteY, this.innerWidth, UiColors.TEXT_SECONDARY, 2);
+		}
 	}
 
 	private String prefixFromState() {
 		ClientNpcState.NpcListData data = ClientNpcState.list();
 		return data == null ? "[NPC]" : data.config().prefix();
+	}
+
+	private String colorFromState() {
+		ClientNpcState.NpcListData data = ClientNpcState.list();
+		return data == null ? "aqua" : data.config().color();
 	}
 }

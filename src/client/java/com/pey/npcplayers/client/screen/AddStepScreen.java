@@ -44,11 +44,11 @@ public final class AddStepScreen extends NpcScreen {
 		int panelBottom = footerY - 6;
 		int listTop = area.y() + 4;
 		int listHeight = Math.max(60, panelBottom - listTop - 4);
-		int columns = UiLayout.columns(area.width() - 8, 170, 3);
+		int columns = UiLayout.columns(area.width() - 8, 150, 3);
 		int rows = Math.max(1, (actions.size() + columns - 1) / columns);
 		int cardGap = GAP;
 		int cardWidth = (area.width() - 16 - cardGap * (columns - 1)) / columns;
-		int cardHeight = Math.max(48, Math.min(72, (listHeight - 4 - cardGap * (rows - 1)) / rows));
+		int cardHeight = Math.max(48, Math.min(72, (listHeight - 4 - cardGap * rows) / rows));
 		int rowHeight = cardHeight + cardGap;
 
 		CardList list = new CardList(this.minecraft, area.width() - 4, listHeight, listTop, rowHeight);
@@ -85,8 +85,11 @@ public final class AddStepScreen extends NpcScreen {
 		UiDraw.panel(graphics, area.x(), area.y(), area.width(), footerY - 6 - area.y());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		UiDraw.bigTitle(graphics, this.font, this.title, area.x(), 5, UiColors.TEXT);
-		Component subtitle = Component.translatable("npcplayers.screen.addstep.after", this.addAfterIndex + 1);
-		graphics.text(this.font, subtitle, area.right() - this.font.width(subtitle), 10, UiColors.TEXT_SECONDARY);
+		Component subtitle = this.addAfterIndex < 0
+				? Component.translatable("npcplayers.screen.addstep.first")
+				: Component.translatable("npcplayers.screen.addstep.after", this.addAfterIndex + 1);
+		Component shown = UiDraw.ellipsize(this.font, subtitle, area.width() / 2);
+		graphics.text(this.font, shown, area.right() - this.font.width(shown), 10, UiColors.TEXT_SECONDARY);
 	}
 
 	private final class CardList extends ContainerObjectSelectionList<CardRow> {
@@ -139,6 +142,27 @@ public final class AddStepScreen extends NpcScreen {
 		@Override
 		public List<? extends net.minecraft.client.gui.narration.NarratableEntry> narratables() {
 			return this.cards;
+		}
+
+		/** La fila puede ser más estrecha que la suma de tarjetas: se comprueba cada una. */
+		@Override
+		public boolean isMouseOver(double mx, double my) {
+			for (Card card : this.cards) {
+				if (card.isMouseOver(mx, my)) {
+					return true;
+				}
+			}
+			return super.isMouseOver(mx, my);
+		}
+
+		@Override
+		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+			for (Card card : this.cards) {
+				if (card.mouseClicked(event, doubleClick)) {
+					return true;
+				}
+			}
+			return super.mouseClicked(event, doubleClick);
 		}
 	}
 

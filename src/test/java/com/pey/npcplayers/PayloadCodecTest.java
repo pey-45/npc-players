@@ -1,6 +1,7 @@
 package com.pey.npcplayers;
 
 import com.pey.npcplayers.net.ControlC2S;
+import com.pey.npcplayers.net.DespawnNpcC2S;
 import com.pey.npcplayers.net.ImportPreviewC2S;
 import com.pey.npcplayers.net.ImportPreviewS2C;
 import com.pey.npcplayers.net.ManagerOpenS2C;
@@ -76,6 +77,14 @@ class PayloadCodecTest {
 	void controlRoundTrips() {
 		assertEquals(new ControlC2S("req-3", "Dos", "resume"),
 				roundTrip(ControlC2S.CODEC, new ControlC2S("req-3", "Dos", "resume")));
+		assertEquals(new ControlC2S("req-3b", "Dos", "cancel"),
+				roundTrip(ControlC2S.CODEC, new ControlC2S("req-3b", "Dos", "cancel")));
+	}
+
+	@Test
+	void despawnRoundTrips() {
+		assertEquals(new DespawnNpcC2S("req-7", "Granjero"),
+				roundTrip(DespawnNpcC2S.CODEC, new DespawnNpcC2S("req-7", "Granjero")));
 	}
 
 	@Test

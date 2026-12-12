@@ -5,6 +5,7 @@ import com.google.gson.JsonParser;
 import com.pey.npcplayers.menu.NpcInventoryContainer;
 import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
+import com.pey.npcplayers.model.NpcRunState;
 import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
@@ -13,9 +14,11 @@ import com.pey.npcplayers.net.ServerNetHandlers;
 import com.pey.npcplayers.npc.NpcManager;
 import com.pey.npcplayers.npc.NpcPlayer;
 import com.pey.npcplayers.npc.SpawnResult;
+import com.pey.npcplayers.run.SequenceRunner;
 import com.pey.npcplayers.store.NpcJson;
 import com.pey.npcplayers.store.TemplateCodec;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -239,6 +242,81 @@ public class NpcNetworkGameTest {
 				helper.assertTrue(ServerNetHandlers.deleteNpc(manager, name).isEmpty(),
 						"Borrar el NPC desconectado debe funcionar");
 				helper.succeed();
+			});
+		});
+	}
+
+	@GameTest(maxTicks = 6000)
+	public void despawnHandlerRemovesPlayer(GameTestHelper helper) {
+		ground(helper);
+		String name = "NetDespawn";
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(2000), npc -> {
+			NpcManager manager = manager(helper);
+			SequenceRunner runner = manager.runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner al aparecer");
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "start").isEmpty(),
+					"Iniciar debe funcionar");
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "pause").isEmpty(),
+					"Pausar debe funcionar antes de desconectar");
+			helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe quedar en pausa, estado " + runner.state());
+
+			int before = helper.getLevel().getServer().getPlayerList().getPlayerCount();
+			List<FieldError> errors = ServerNetHandlers.despawnNpc(manager, name);
+			helper.assertTrue(errors.isEmpty(), "Desconectar debe funcionar, errores: " + errors);
+			helper.assertTrue(manager.online(name) == null,
+					"Desconectar debe sacar al NPC de la lista de jugadores en el mismo tick");
+			helper.assertTrue(helper.getLevel().getServer().getPlayerList().getPlayer(npc.getUUID()) == null,
+					"El jugador falso debe desaparecer del PlayerList");
+			helper.assertTrue(helper.getLevel().getServer().getPlayerList().getPlayerCount() < before,
+					"Debe bajar el número de jugadores conectados");
+			helper.assertTrue(runner.state() == NpcRunState.STOPPED,
+					"Desconectar debe parar la secuencia, estado " + runner.state());
+
+			helper.runAfterDelay(3, () -> {
+				helper.assertTrue(ServerNetHandlers.deleteNpc(manager, name).isEmpty(),
+						"El NPC desconectado debe poder borrarse");
+				helper.succeed();
+			});
+		});
+	}
+
+	@GameTest(maxTicks = 6000)
+	public void cancelHandlerStopsFromRunningAndPaused(GameTestHelper helper) {
+		ground(helper);
+		String name = "NetCancel";
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(2000), npc -> {
+			NpcManager manager = manager(helper);
+			SequenceRunner runner = manager.runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner al aparecer");
+
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "start").isEmpty(),
+					"Iniciar debe funcionar");
+			helper.assertTrue(runner.state() == NpcRunState.RUNNING, "Debe quedar en marcha, estado " + runner.state());
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "cancel").isEmpty(),
+					"Cancelar en marcha debe funcionar");
+			helper.assertTrue(runner.state() == NpcRunState.STOPPED,
+					"Cancelar en marcha debe dejar STOPPED, estado " + runner.state());
+			helper.assertTrue(manager.online(name) != null, "Cancelar no debe desconectar al NPC");
+
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "start").isEmpty(),
+					"Iniciar de nuevo debe funcionar");
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "pause").isEmpty(),
+					"Pausar debe funcionar");
+			helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe quedar en pausa, estado " + runner.state());
+			helper.assertTrue(ServerNetHandlers.control(manager, name, "cancel").isEmpty(),
+					"Cancelar en pausa debe funcionar");
+			helper.assertTrue(runner.state() == NpcRunState.STOPPED,
+					"Cancelar en pausa debe dejar STOPPED, estado " + runner.state());
+			helper.assertTrue(manager.online(name.toUpperCase(Locale.ROOT)) != null,
+					"El nombre no debe distinguir mayúsculas al cancelar");
+
+			helper.runAfterDelay(3, () -> {
+				manager.despawn(name);
+				helper.runAfterDelay(3, () -> {
+					helper.assertTrue(ServerNetHandlers.deleteNpc(manager, name).isEmpty(),
+							"El NPC debe poder borrarse al terminar");
+					helper.succeed();
+				});
 			});
 		});
 	}

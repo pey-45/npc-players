@@ -35,9 +35,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Manejadores C2S en el servidor y lógica reutilizable sin red para las pruebas. */
 public final class ServerNetHandlers {
+	private static final Logger LOGGER = LoggerFactory.getLogger("npcplayers");
+
 	private ServerNetHandlers() {
 	}
 
@@ -85,6 +89,7 @@ public final class ServerNetHandlers {
 			if (!requireUse(player, payload.requestId())) {
 				return;
 			}
+			LOGGER.debug("Desconectar «{}» pedido por {}", payload.name(), player.getPlainTextName());
 			runChange(player, payload.requestId(), despawnNpc(manager(player), payload.name()));
 		});
 		ServerPlayNetworking.registerGlobalReceiver(ControlC2S.TYPE, (payload, context) -> {
@@ -92,6 +97,8 @@ public final class ServerNetHandlers {
 			if (!requireUse(player, payload.requestId())) {
 				return;
 			}
+			LOGGER.debug("Control «{}» sobre «{}» pedido por {}", payload.op(), payload.name(),
+					player.getPlainTextName());
 			runChange(player, payload.requestId(), control(manager(player), payload.name(), payload.op()));
 		});
 		ServerPlayNetworking.registerGlobalReceiver(OpenInventoryC2S.TYPE, (payload, context) -> {

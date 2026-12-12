@@ -102,19 +102,20 @@ public final class SequenceEditorScreen extends NpcScreen {
 		this.addRenderableWidget(this.listWidget);
 		this.reloadSteps();
 
-		int addWidth = 140;
+		int actionWidth = Math.min(120, Math.max(70, (area.width() - 8) / 3));
+		int addWidth = Math.min(140, Math.max(70, (area.width() - 8) / 3));
 		if (this.readOnly) {
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.pause"),
 					button -> this.control("pause"))
-					.bounds(area.x(), footerY, 100, 20)
+					.bounds(area.x(), footerY, actionWidth, 20)
 					.build());
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.cancel_run.short"),
 					button -> this.control("cancel"))
-					.bounds(area.x() + 106, footerY, 100, 20)
+					.bounds(area.x() + actionWidth + 4, footerY, actionWidth, 20)
 					.build());
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 					button -> this.goBack())
-					.bounds(area.right() - 120, footerY, 120, 20)
+					.bounds(area.right() - actionWidth, footerY, actionWidth, 20)
 					.build());
 		} else {
 			this.addButton = this.addRenderableWidget(Button.builder(
@@ -123,11 +124,11 @@ public final class SequenceEditorScreen extends NpcScreen {
 					.build());
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
 					button -> this.goBack())
-					.bounds(area.right() - 246, footerY, 120, 20)
+					.bounds(area.right() - actionWidth * 2 - 4, footerY, actionWidth, 20)
 					.build());
 			this.saveButton = this.addRenderableWidget(Button.builder(
 					Component.translatable("npcplayers.common.save"), button -> this.save())
-					.bounds(area.right() - 120, footerY, 120, 20)
+					.bounds(area.right() - actionWidth, footerY, actionWidth, 20)
 					.build());
 		}
 		this.updateEnabled();
@@ -285,7 +286,9 @@ public final class SequenceEditorScreen extends NpcScreen {
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 
 		String prefix = ClientNpcState.list() == null ? "[NPC]" : ClientNpcState.list().config().prefix();
-		MutableComponent name = Component.literal(prefix + " ").withStyle(style -> style.withColor(UiColors.PREFIX));
+		String color = ClientNpcState.list() == null ? "aqua" : ClientNpcState.list().config().color();
+		MutableComponent name = Component.empty();
+		name.append(Component.literal(prefix + " ").withStyle(style -> style.withColor(NpcScreenText.displayColor(color))));
 		name.append(Component.literal(this.definition.name()).withStyle(style -> style.withColor(UiColors.TEXT)));
 		Component title = Component.translatable("npcplayers.screen.sequence.title", name);
 		UiDraw.bigTitle(graphics, this.font, UiDraw.ellipsize(this.font, title, (int) (area.width() / 1.5F)),
