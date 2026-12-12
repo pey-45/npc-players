@@ -2,6 +2,7 @@ package com.pey.npcplayers.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pey.npcplayers.client.net.ClientNet;
+import com.pey.npcplayers.client.net.ClientNpcState;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
@@ -24,6 +25,9 @@ public class NpcPlayersClient implements ClientModInitializer {
 				open = true;
 			}
 			if (open && client.player != null && client.gui.screen() == null) {
+				ClientNet.openManager();
+			} else if (client.player != null && client.gui.screen() == null && ClientNpcState.requestDeleteReturn() != null) {
+				// Inventario abierto desde el diálogo de borrar: al cerrarlo se vuelve al gestor y al diálogo.
 				ClientNet.openManager();
 			}
 		});

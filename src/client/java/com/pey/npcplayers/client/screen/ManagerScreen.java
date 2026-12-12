@@ -290,6 +290,13 @@ public final class ManagerScreen extends NpcScreen {
 		if (this.checkPendingDetail()) {
 			return;
 		}
+		// Vuelta del inventario abierto desde el diálogo de borrar, con el resumen ya actualizado.
+		NpcSummary deleteReturn = ClientNpcState.takeDeleteReturn();
+		if (deleteReturn != null) {
+			this.selectNpc(deleteReturn.name());
+			this.minecraft.gui.setScreen(new ConfirmDeleteScreen(this, deleteReturn));
+			return;
+		}
 		NpcListData data = ClientNpcState.list();
 		boolean hasData = data != null && !data.npcs().isEmpty();
 		if (hasData != this.hadData) {

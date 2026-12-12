@@ -24,6 +24,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -202,10 +203,15 @@ public class NpcActionsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F,
 				once(blockStep("break", helper.absolutePos(relativeTarget))), npc -> {
 					SequenceRunner runner = manager(helper).runner(npc);
+					// Las estadísticas se guardan por jugador entre ejecuciones: se compara con el valor previo.
+					int minedBefore = npc.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.DIRT));
 					helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
 					helper.runAfterDelay(220, () -> {
 						helper.assertTrue(helper.getBlockState(relativeTarget).isAir(),
 								"El bloque debe ser aire, es " + helper.getBlockState(relativeTarget));
+						int mined = npc.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.DIRT));
+						helper.assertTrue(mined == minedBefore + 1,
+								"La estadística de tierra picada debe subir 1, pasó de " + minedBefore + " a " + mined);
 						helper.assertTrue(runner.state() == NpcRunState.STOPPED,
 								"Debe terminar, estado " + runner.state());
 						finish(helper, name);

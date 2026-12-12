@@ -40,7 +40,7 @@
   "npcplayers.step.inventory.swap_hands": "Cambiar de mano",
   "npcplayers.step.inventory.drop": "Soltar un objeto",
   "npcplayers.step.inventory.equip": "Equipar en la ranura %s",
-  "npcplayers.step.wait": "%s segundos",
+  "npcplayers.step.wait": "Esperar %s segundos",
   "npcplayers.step.chat.message": "Decir «%s»",
   "npcplayers.step.chat.command": "Ejecutar el comando «%s»",
   "npcplayers.step.unrecorded": "No grabado: %s",

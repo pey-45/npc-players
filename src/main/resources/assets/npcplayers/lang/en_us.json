@@ -40,7 +40,7 @@
   "npcplayers.step.inventory.swap_hands": "Swap hands",
   "npcplayers.step.inventory.drop": "Drop an item",
   "npcplayers.step.inventory.equip": "Equip in slot %s",
-  "npcplayers.step.wait": "%s seconds",
+  "npcplayers.step.wait": "Wait %s seconds",
   "npcplayers.step.chat.message": "Say \"%s\"",
   "npcplayers.step.chat.command": "Run the command \"%s\"",
   "npcplayers.step.unrecorded": "Unrecorded: %s",

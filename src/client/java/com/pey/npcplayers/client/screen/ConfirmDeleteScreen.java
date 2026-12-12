@@ -68,6 +68,7 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	private void openInventory() {
 		this.clearErrors();
 		this.openingInventory = true;
+		ClientNpcState.returnToDeleteAfterInventory(this.summary.name());
 		ClientNet.closeManager();
 		this.trackRequest(ClientNet.openInventory(this.summary.name()));
 	}
@@ -78,6 +79,9 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 		if (result != null) {
 			boolean inventory = this.openingInventory;
 			this.openingInventory = false;
+			if (inventory && !result.ok()) {
+				ClientNpcState.returnToDeleteAfterInventory(null);
+			}
 			this.handleResult(result, () -> {
 				if (!inventory) {
 					this.goBack();

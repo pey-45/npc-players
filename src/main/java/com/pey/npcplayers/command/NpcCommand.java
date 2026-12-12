@@ -237,7 +237,7 @@ public final class NpcCommand {
 			return reportError(source, "npcplayers.error.player_only");
 		}
 		NpcManager manager = manager(source);
-		NpcDefinition definition = new NpcDefinition(name, positionOf(player), Sequence.empty(), player.getUUID());
+		NpcDefinition definition = new NpcDefinition(name, positionOf(source), Sequence.empty(), player.getUUID());
 		List<FieldError> errors = manager.validateOnServer(null, definition);
 		if (!errors.isEmpty()) {
 			return reportFieldError(source, errors.get(0));
@@ -310,7 +310,7 @@ public final class NpcCommand {
 		if (definition == null) {
 			return reportError(source, "npcplayers.error.npc_not_found");
 		}
-		NpcDefinition moved = definition.withPosition(positionOf(player));
+		NpcDefinition moved = definition.withPosition(positionOf(source));
 		List<FieldError> errors = manager.validateOnServer(definition.name(), moved);
 		if (!errors.isEmpty()) {
 			return reportFieldError(source, errors.get(0));
@@ -565,11 +565,6 @@ public final class NpcCommand {
 	private static boolean isRunning(NpcManager manager, String name) {
 		SequenceRunner runner = manager.runner(name);
 		return runner != null && runner.state() == NpcRunState.RUNNING;
-	}
-
-	private static SavedPosition positionOf(ServerPlayer player) {
-		return new SavedPosition(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
-				player.level().dimension().identifier().toString());
 	}
 
 	private static SavedPosition positionOf(CommandSourceStack source) {

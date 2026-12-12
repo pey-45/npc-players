@@ -82,6 +82,14 @@ public class NpcCommandGameTest {
 						&& helper.getLevel().dimension().identifier().toString().equals(definition.position().dimension()),
 				"create debe guardar la dimensión del ejecutor");
 
+		// setpos usa la posición del comando (execute positioned), no la del jugador.
+		server.getCommands().performPrefixedCommand(
+				playerSource.withPosition(playerSource.getPosition().add(5.0, 0.0, 0.0)), "npc setpos " + name);
+		NpcDefinition moved = manager.store().get(name);
+		helper.assertTrue(moved != null && Math.abs(moved.position().x() - (definition.position().x() + 5.0)) < 0.01,
+				"setpos debe usar la posición del comando, x = " + (moved == null ? null : moved.position().x())
+						+ ", antes " + definition.position().x() + ", jugador " + mock.getX());
+
 		server.getCommands().performPrefixedCommand(console, "npc create CmdConsole");
 		helper.assertTrue(manager.store().get("CmdConsole") == null, "create desde consola debe fallar");
 

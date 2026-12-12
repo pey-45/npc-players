@@ -3,6 +3,7 @@ package com.pey.npcplayers.client.screen;
 import com.google.gson.JsonObject;
 import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.action.NpcAction;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.pey.npcplayers.client.NpcPlayersClient;
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.ConfigView;
@@ -37,7 +38,11 @@ import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
@@ -115,6 +120,8 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			verifyNewNpcStaysSelected(context);
 			verifyManagerErrorPriority(context);
 			verifyRealFlow(context, singleplayer);
+			verifyRebindedKey(context);
+			verifyDeleteReturnsAfterInventory(context, singleplayer);
 		}
 	}
 
@@ -463,6 +470,61 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		singleplayer.getServer().waitFor(server -> NpcManager.get(server).online("RealUno") == null, 80);
 		clearNpcs(singleplayer);
 		LOGGER.info("Gestor real: Iniciar, Reanudar, Cancelar y Desconectar envían su paquete");
+	}
+
+	/** R21: con el atajo cambiado a J, la N ya no abre el gestor y la J sí. */
+	private void verifyRebindedKey(ClientGameTestContext context) {
+		KeyMapping key = NpcPlayersClient.openManagerKey();
+		context.runOnClient(client -> {
+			client.gui.setScreen(null);
+			key.setKey(InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_J));
+			KeyMapping.resetMapping();
+		});
+		try {
+			context.waitTicks(2);
+			context.getInput().pressKey(InputConstants.KEY_N);
+			context.waitTicks(10);
+			if (context.computeOnClient(client -> client.gui.screen()) != null) {
+				throw new AssertionError("Con el atajo en J, la N no debe abrir el gestor");
+			}
+			context.getInput().pressKey(InputConstants.KEY_J);
+			context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
+		} finally {
+			context.runOnClient(client -> {
+				key.setKey(key.getDefaultKey());
+				KeyMapping.resetMapping();
+				client.gui.setScreen(null);
+			});
+		}
+		context.waitTicks(2);
+		LOGGER.info("Atajo cambiado: la N deja de abrir el gestor y la J lo abre");
+	}
+
+	/** R31: al cerrar el inventario abierto desde el diálogo de borrar se vuelve a ese diálogo. */
+	private void verifyDeleteReturnsAfterInventory(ClientGameTestContext context,
+			TestSingleplayerContext singleplayer) {
+		clearNpcs(singleplayer);
+		context.runOnClient(client -> client.gui.setScreen(null));
+		SavedPosition position = new SavedPosition(0.5, -60.0, 0.5, 0.0F, 0.0F, "minecraft:overworld");
+		singleplayer.getServer().runOnServer(server -> {
+			NpcManager manager = NpcManager.get(server);
+			manager.create(new NpcDefinition("RealDos", position, waitSequence(6000), null));
+			manager.spawn("RealDos", null).player().getInventory().add(new ItemStack(Items.DIAMOND, 3));
+		});
+		context.waitTicks(5);
+		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
+		context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
+		context.waitTicks(5);
+		clickManagerButton(context, "npcplayers.screen.manager.delete");
+		context.waitFor(client -> client.gui.screen() instanceof ConfirmDeleteScreen, 40);
+		clickManagerButton(context, "npcplayers.screen.delete.open_inventory");
+		context.waitFor(client -> client.gui.screen() instanceof AbstractContainerScreen<?>, 80);
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(client -> client.gui.screen() instanceof ConfirmDeleteScreen, 80);
+		clickManagerButton(context, "npcplayers.screen.delete.confirm");
+		singleplayer.getServer().waitFor(server -> NpcManager.get(server).store().get("RealDos") == null, 80);
+		context.runOnClient(client -> client.gui.setScreen(null));
+		LOGGER.info("Borrar: tras cerrar el inventario se vuelve al diálogo y el borrado funciona");
 	}
 
 	private static NpcRunState runnerState(net.minecraft.server.MinecraftServer server, String name) {

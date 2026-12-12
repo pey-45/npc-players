@@ -42,8 +42,8 @@ Pruebas manuales:
 | R9 | Repetir | ✅ | ✅ | **A:** `repeatsTimes` (N veces), `repeatForeverKeepsRunning` (siempre), `startSpawnsAndRunsOnce` (una vez).<br>**M:** una vez, y «siempre» en el servidor dedicado. |
 | R10 | Moverse | ✅ | ✅ | **A:** `moveWalksToDestination`, `moveReachesCoordinate`, `moveSprints`, `moveSneaks`, `moveJumps`, `moveSwims`, `moveIntoWallFailsStuck`.<br>**M:** andar N bloques. |
 | R11 | Mirar | ✅ | ✅ | **A:** `lookAtAngle`, `lookAtBlock`, `lookAtEntity`, `lookAtMissingEntityPauses`.<br>**M:** mirar al jugador más cercano. |
-| R12 | Atacar y usar | ✅ | — | **A:** `attackOnceDamages`, `attackIntervalHitsTwice`, `useLeverPowersIt`, `useSnowballThrowsIt`. |
-| R13 | Colocar y romper bloques | ✅ | — | **A:** `placesBlock`, `breaksBlock`. |
+| R12 | Atacar y usar | ✅ | — | **A:** `attackOnceDamages` (también sube la estadística de daño causado), `attackIntervalHitsTwice`, `useLeverPowersIt`, `useSnowballThrowsIt`. |
+| R13 | Colocar y romper bloques | ✅ | — | **A:** `placesBlock`, `breaksBlock` (también sube la estadística de bloques picados). |
 | R14 | Inventario | ✅ | ✅ | **A:** `inventorySelectsSlot`, `swapHandsMovesItem`, `dropOneItem`, `dropWholeStack`, `equipHelmet`, `equipNotEquippablePauses`.<br>**M:** seleccionar ranura. |
 | R15 | Esperar | ✅ | ✅ | **A:** `waitFinishesAfterTicks`.<br>**M:** espera en ticks y en segundos. |
 | R16 | Chat y comando | ✅ | ✅ | **A:** `chatCommandFinishes`, `chatAndCommandRunOncePerLoop`.<br>**M:** mensajes del NPC en el chat de otros jugadores. |
@@ -51,7 +51,7 @@ Pruebas manuales:
 | R18 | Gestor con estado en vivo | ✅ | ✅ | **A:** `inventoryAndLiveSummary` y prueba de cliente (selección, botones, errores, tamaños).<br>**M:** «Paso 2 de 3 · Esperar» en vivo. |
 | R19 | Editor de secuencias | ✅ | ✅ | **A:** prueba de cliente (clics en todas las pantallas).<br>**M:** añadir, editar, subir, quitar, guardar, cancelar. |
 | R20 | Inventario como cofre | ✅ | ✅ | **A:** `inventoryAndLiveSummary`.<br>**M:** abrir y sacar objetos. |
-| R21 | Atajo de teclado | ⬜ | ✅ | **M:** cambiado a J en Opciones › Controles; la N deja de abrir el gestor y la J lo abre. El otro jugador seguía con su N. |
+| R21 | Atajo de teclado | ✅ | ✅ | **A:** prueba de cliente: con el atajo en J, la N no abre el gestor y la J sí.<br>**M:** cambiado a J en Opciones › Controles; la N deja de abrir el gestor y la J lo abre. El otro jugador seguía con su N. |
 | R22 | Comandos | ✅ | ✅ | **A:** `commandsEditStore`.<br>**M:** `create`, `spawn`, `step add`, `repeat`, `start`, `config`, `despawn` y `list` por consola en el servidor dedicado. |
 | R23 | API para otros mods | ✅ | — | **A:** `apiRegistersAndRunsCustomAction` (acción registrada desde fuera); todas las pruebas crean NPCs desde código. |
 | R24 | Servidor dedicado y cliente | — | ✅ | **M:** servidor dedicado con dos clientes conectados. |
@@ -61,7 +61,7 @@ Pruebas manuales:
 | R28 | Plantillas | ✅ | ✅ | **A:** `TemplateCodecTest`, `templateWithUnknownStepPauses` (importa con un paso desconocido, que queda «no disponible» y pausa al llegar), `unknownStepPausesRun`. El fallo 2 está corregido.<br>**M:** duplicar, exportar e importar. |
 | R29 | Grabar acciones | — | — | Aplazado. |
 | R30 | Desconectar | ✅ | ✅ | **A:** `despawnHandlerRemovesPlayer`, `despawnWhileRunningCancelsRun`.<br>**M:** botón Desconectar y `npc despawn`. |
-| R31 | Borrar | ✅ | ✅ | **A:** `deleteWhileRunningRemovesEverything`.<br>**M:** con el NPC en marcha y objetos, avisa de las dos cosas y ofrece «Open inventory»; tras vaciarlo solo queda el primer aviso; al confirmar lo cancela, lo desconecta y lo borra. |
+| R31 | Borrar | ✅ | ✅ | **A:** `deleteWhileRunningRemovesEverything`; prueba de cliente: tras cerrar el inventario abierto desde el diálogo se vuelve a él y se borra.<br>**M:** con el NPC en marcha y objetos, avisa de las dos cosas y ofrece «Open inventory»; tras vaciarlo solo queda el primer aviso; al confirmar lo cancela, lo desconecta y lo borra. |
 
 Otras comprobaciones:
 
@@ -71,7 +71,7 @@ Otras comprobaciones:
 | Interfaz en inglés | — | ✅ | Gestor, Configuración, borrar y sin permiso, en el servidor dedicado. |
 | Pantallas en ventanas pequeñas | ✅ | ✅ | Capturas a 320×240, 480×253 y 512×274, más comprobación de que los botones caben. |
 | Reinicio del servidor | — | ✅ | La definición y el inventario se conservan. El NPC no reaparece solo, como dice el plan. |
-| Otras dimensiones | ✅ | — | Nether y dimensión inexistente (`dimension_missing`). |
+| Otras dimensiones | ✅ | — | Nether, End y dimensión inexistente (`dimension_missing`). |
 
 ## Fallos encontrados (corregidos el 13-12-2026)
 
@@ -90,18 +90,16 @@ Otras comprobaciones:
      (`unknownStepPausesRun`).
    - **Prueba:** `templateWithUnknownStepPauses`, desactivada.
 
-Observaciones menores, del servidor dedicado:
+Observaciones menores del servidor dedicado, corregidas el 13-12-2026:
 
-- `npc step list` describe el paso Esperar solo como «2.0 seconds», sin verbo.
-- En el diálogo de borrar, «Open inventory» abre el cofre. Al cerrarlo vuelve al mundo, no al diálogo, y hay que
-  volver a abrir el gestor para confirmar.
-- `npc create` y `npc setpos` toman la posición del jugador, no la de `execute positioned`.
+- El paso Esperar se describe ahora como «Wait 2.0 seconds» / «Esperar 2.0 segundos».
+- En el diálogo de borrar, al cerrar el inventario abierto con «Open inventory» se vuelve al diálogo, con los avisos
+  actualizados.
+- `npc create` y `npc setpos` usan la posición del comando, así que funcionan con `execute positioned`
+  (comprobado en `commandsEditStore`).
 
 ## Qué queda sin probar
 
 - **Rendimiento con muchos NPCs** a la vez: hasta el máximo del servidor, durante horas.
 - **Otros mods instalados** a la vez (compatibilidad).
 - **Latencia real:** un servidor remoto, no en local.
-- **El End:** solo se ha probado el Nether.
-- **Estadísticas** distintas de las de movimiento: bloques rotos, daño causado.
-- **R21 automático:** cambiar el atajo solo se ha probado a mano; la prueba de cliente usa la tecla por defecto.

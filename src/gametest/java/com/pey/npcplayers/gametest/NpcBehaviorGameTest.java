@@ -522,6 +522,23 @@ public class NpcBehaviorGameTest {
 					"El NPC debe aparecer en la posición guardada, está en " + npc.getX() + ", " + npc.getZ());
 			helper.assertTrue(manager.despawn(netherName), "El NPC del Nether debe desconectarse");
 
+			// El mismo NPC, ahora en el End.
+			ServerLevel end = server.getLevel(Level.END);
+			helper.assertTrue(end != null, "Debe existir el End");
+			for (int dx = -1; dx <= 1; dx++) {
+				for (int dz = -1; dz <= 1; dz++) {
+					end.setBlockAndUpdate(base.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+				}
+			}
+			end.setBlockAndUpdate(base, Blocks.AIR.defaultBlockState());
+			end.setBlockAndUpdate(base.above(), Blocks.AIR.defaultBlockState());
+			SavedPosition endPosition = new SavedPosition(base.getX() + 0.5, base.getY(), base.getZ() + 0.5,
+					0.0F, 0.0F, end.dimension().identifier().toString());
+			SpawnResult endResult = manager.spawn(netherName, endPosition);
+			helper.assertTrue(endResult.success(), "El NPC debe aparecer en el End: " + endResult.errorKey());
+			helper.assertTrue(endResult.player().level() == end, "El NPC debe estar en el nivel del End");
+			helper.assertTrue(manager.despawn(netherName), "El NPC del End debe desconectarse");
+
 			SavedPosition missingPosition = new SavedPosition(base.getX() + 0.5, base.getY(), base.getZ() + 0.5,
 					0.0F, 0.0F, "npcplayers:no_existe");
 			NpcDefinition missing = new NpcDefinition(missingName, missingPosition, Sequence.empty(), null);

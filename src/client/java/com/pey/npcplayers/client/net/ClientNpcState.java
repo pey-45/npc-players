@@ -39,6 +39,10 @@ public final class ClientNpcState {
 	private static final int MAX_RESULTS = 32;
 
 	private static @Nullable NpcListData list;
+	private static int listVersion;
+	/** NPC cuyo diálogo de borrar se reabre al cerrar su inventario; -1 = aún no se ha pedido el gestor. */
+	private static @Nullable String deleteReturnName;
+	private static int deleteReturnVersion = -1;
 	private static boolean managerOpenReceived;
 	private static boolean managerCanUse;
 	private static boolean managerIsOp;
@@ -54,6 +58,37 @@ public final class ClientNpcState {
 	}
 
 	// --- Lectura ----------------------------------------------------------------
+
+	/** Al cerrar el inventario abierto desde el diálogo de borrar, se vuelve a ese diálogo. */
+	public static void returnToDeleteAfterInventory(@Nullable String name) {
+		deleteReturnName = name;
+		deleteReturnVersion = -1;
+	}
+
+	/** Devuelve el NPC si hay que pedir el gestor para volver al diálogo de borrar (una sola vez). */
+	public static @Nullable String requestDeleteReturn() {
+		if (deleteReturnName == null || deleteReturnVersion >= 0) {
+			return null;
+		}
+		deleteReturnVersion = listVersion;
+		return deleteReturnName;
+	}
+
+	/** Resumen actualizado del NPC a borrar, en cuanto llega una lista posterior a la petición del gestor. */
+	public static @Nullable NpcSummary takeDeleteReturn() {
+		if (deleteReturnName == null || deleteReturnVersion < 0 || listVersion <= deleteReturnVersion || list == null) {
+			return null;
+		}
+		String name = deleteReturnName;
+		deleteReturnName = null;
+		deleteReturnVersion = -1;
+		for (NpcSummary summary : list.npcs()) {
+			if (summary.name().equals(name)) {
+				return summary;
+			}
+		}
+		return null;
+	}
 
 	public static @Nullable NpcListData list() {
 		return list;
@@ -143,6 +178,7 @@ public final class ClientNpcState {
 	}
 
 	static void setListJson(String json) {
+		listVersion++;
 		try {
 			JsonElement rootElement = JsonParser.parseString(json);
 			if (!rootElement.isJsonObject()) {

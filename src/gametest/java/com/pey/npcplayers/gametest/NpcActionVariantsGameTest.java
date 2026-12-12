@@ -19,6 +19,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.stats.Stats;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityTypes;
@@ -411,11 +412,15 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			int dealtBefore = npc.getStats().getValue(Stats.CUSTOM.get(Stats.DAMAGE_DEALT));
 			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(cow.getHealth() < cow.getMaxHealth(),
 						"La vaca debe recibir daño, vida " + cow.getHealth() + " de " + cow.getMaxHealth());
+				int dealt = npc.getStats().getValue(Stats.CUSTOM.get(Stats.DAMAGE_DEALT));
+				helper.assertTrue(dealt > dealtBefore,
+						"La estadística de daño causado debe subir, pasó de " + dealtBefore + " a " + dealt);
 				cow.discard();
 				NpcTestSlot.release(helper);
 			});
