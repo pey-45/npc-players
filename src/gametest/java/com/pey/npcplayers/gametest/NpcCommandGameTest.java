@@ -90,6 +90,16 @@ public class NpcCommandGameTest {
 				"setpos debe usar la posición del comando, x = " + (moved == null ? null : moved.position().x())
 						+ ", antes " + definition.position().x() + ", jugador " + mock.getX());
 
+		// Un giro acumulado (más de una vuelta) se normaliza en vez de rechazarse.
+		mock.setYRot(1234.5F);
+		CommandSourceStack turnedSource = mock.createCommandSourceStack().withSuppressedOutput();
+		server.getCommands().performPrefixedCommand(turnedSource, "npc setpos " + name);
+		NpcDefinition turned = manager.store().get(name);
+		helper.assertTrue(turned != null && turned.position() != null
+						&& Math.abs(turned.position().yaw() - 154.5F) < 0.01F,
+				"setpos debe normalizar el giro a -180..180: "
+						+ (turned == null || turned.position() == null ? null : turned.position().yaw()));
+
 		server.getCommands().performPrefixedCommand(console, "npc create CmdConsole");
 		helper.assertTrue(manager.store().get("CmdConsole") == null, "create desde consola debe fallar");
 

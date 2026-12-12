@@ -570,7 +570,7 @@ public final class NpcCommand {
 	private static SavedPosition positionOf(CommandSourceStack source) {
 		Vec3 position = source.getPosition();
 		Vec2 rotation = source.getRotation();
-		return new SavedPosition(position.x, position.y, position.z, rotation.y, rotation.x,
+		return SavedPosition.normalized(position.x, position.y, position.z, rotation.y, rotation.x,
 				source.getLevel().dimension().identifier().toString());
 	}
 

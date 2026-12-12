@@ -546,8 +546,8 @@ public final class ServerNetHandlers {
 	}
 
 	private static SavedPosition positionOf(ServerPlayer player) {
-		return new SavedPosition(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
-				player.level().dimension().identifier().toString());
+		return SavedPosition.normalized(player.getX(), player.getY(), player.getZ(), player.getYRot(),
+				player.getXRot(), player.level().dimension().identifier().toString());
 	}
 
 	// --- Envío ------------------------------------------------------------------

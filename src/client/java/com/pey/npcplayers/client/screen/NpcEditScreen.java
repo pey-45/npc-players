@@ -64,6 +64,8 @@ public final class NpcEditScreen extends NpcScreen {
 	private int angleFieldY;
 	private int angleErrorY;
 	private int sequenceY;
+	private int noteY;
+	private int noteHeight;
 	private int positionButtonWidth;
 
 	public NpcEditScreen(Screen parent, @Nullable NpcDefinition definition) {
@@ -80,7 +82,7 @@ public final class NpcEditScreen extends NpcScreen {
 			this.draft = this.defaultDefinition();
 		}
 		SavedPosition position = this.draft.position() == null ? this.defaultPosition() : this.draft.position();
-		UiLayout.Area area = this.content(620);
+		UiLayout.Area area = this.editorArea();
 		this.panelX = area.x();
 		this.panelY = area.y();
 		this.innerX = this.panelX + 12;
@@ -111,9 +113,13 @@ public final class NpcEditScreen extends NpcScreen {
 		this.zBox = this.addCoordinateBox(this.innerX + (columnWidth + GAP) * 2, this.coordinateFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.z"), NpcScreenText.formatNumber(position.z()));
 		this.yawBox = this.addCoordinateBox(this.innerX, this.angleFieldY, columnWidth,
-				Component.translatable("npcplayers.screen.edit.yaw"), NpcScreenText.formatNumber(position.yaw()));
+				Component.translatable("npcplayers.screen.edit.yaw"),
+				Component.translatable("npcplayers.screen.edit.yaw_hint"),
+				NpcScreenText.formatNumber(position.yaw()));
 		this.pitchBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.angleFieldY, columnWidth,
-				Component.translatable("npcplayers.screen.edit.pitch"), NpcScreenText.formatNumber(position.pitch()));
+				Component.translatable("npcplayers.screen.edit.pitch"),
+				Component.translatable("npcplayers.screen.edit.pitch_hint"),
+				NpcScreenText.formatNumber(position.pitch()));
 
 		List<String> dimensions = this.knownDimensions(position.dimension());
 		this.dimensionButton = CycleButton.builder(NpcScreenText::dimensionName, position.dimension())
@@ -141,6 +147,12 @@ public final class NpcEditScreen extends NpcScreen {
 		this.updateSaveState();
 	}
 
+	/** El editor usa 10 px más arriba del área normal para que quepa el aviso completo. */
+	private UiLayout.Area editorArea() {
+		UiLayout.Area area = this.content(620);
+		return new UiLayout.Area(area.x(), area.y() - 10, area.width(), area.height() + 10);
+	}
+
 	/** Filas compactas: etiqueta 10 + campo 20 + error 10, y bloque Secuencia de 30. */
 	private void computeLayout() {
 		this.innerY = this.panelY + 6;
@@ -156,12 +168,23 @@ public final class NpcEditScreen extends NpcScreen {
 		this.angleFieldY = this.angleLabelY + 10;
 		this.angleErrorY = this.angleFieldY + FIELD_HEIGHT;
 		this.sequenceY = this.angleErrorY + 10;
+		this.noteY = this.sequenceY + 32;
+		this.noteHeight = UiDraw.wrappedHeight(this.font,
+				Component.translatable("npcplayers.screen.edit.note"), this.innerWidth);
 	}
 
 	private EditBox addCoordinateBox(int x, int y, int width, Component narration, String value) {
+		return this.addCoordinateBox(x, y, width, narration, null, value);
+	}
+
+	private EditBox addCoordinateBox(int x, int y, int width, Component narration, @Nullable Component hint,
+			String value) {
 		EditBox box = new EditBox(this.font, x, y, width, FIELD_HEIGHT, narration);
 		box.setMaxLength(40);
 		box.setValue(value);
+		if (hint != null) {
+			box.setHint(hint);
+		}
 		box.setResponder(text -> this.updateSaveState());
 		this.addRenderableWidget(box);
 		return box;
@@ -176,8 +199,8 @@ public final class NpcEditScreen extends NpcScreen {
 		if (player == null) {
 			return new SavedPosition(0.0, 64.0, 0.0, 0.0F, 0.0F, DEFAULT_DIMENSION);
 		}
-		return new SavedPosition(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot(),
-				player.level().dimension().identifier().toString());
+		return SavedPosition.normalized(player.getX(), player.getY(), player.getZ(), player.getYRot(),
+				player.getXRot(), player.level().dimension().identifier().toString());
 	}
 
 	private List<String> serverDimensions() {
@@ -220,10 +243,10 @@ public final class NpcEditScreen extends NpcScreen {
 			this.zBox.setValue(NpcScreenText.formatNumber(player.getZ()));
 		}
 		if (this.yawBox != null) {
-			this.yawBox.setValue(NpcScreenText.formatNumber(player.getYRot()));
+			this.yawBox.setValue(NpcScreenText.formatNumber(SavedPosition.normalizeYaw(player.getYRot())));
 		}
 		if (this.pitchBox != null) {
-			this.pitchBox.setValue(NpcScreenText.formatNumber(player.getXRot()));
+			this.pitchBox.setValue(NpcScreenText.formatNumber(SavedPosition.normalizePitch(player.getXRot())));
 		}
 		String dimension = player.level().dimension().identifier().toString();
 		if (this.dimensionButton != null) {
@@ -411,7 +434,7 @@ public final class NpcEditScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area area = this.content(620);
+		UiLayout.Area area = this.editorArea();
 		UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
 		UiDraw.notice(graphics, this.innerX, this.sequenceY, this.innerWidth, 30, UiColors.PANEL_DARK, UiColors.BORDER);
 		super.extractRenderState(graphics, mouseX, mouseY, a);
@@ -466,11 +489,8 @@ public final class NpcEditScreen extends NpcScreen {
 				this.innerX + 8, this.sequenceY + 4);
 		graphics.text(this.font, UiDraw.ellipsize(this.font, steps, Math.max(60, this.innerWidth - 178)),
 				this.innerX + 8, this.sequenceY + 15, UiColors.TEXT);
-		int noteY = this.sequenceY + 32;
-		if (noteY + 18 <= this.content(620).bottom()) {
-			UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.edit.note"), this.innerX,
-					noteY, this.innerWidth, UiColors.TEXT_SECONDARY, 2);
-		}
+		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.edit.note"), this.innerX,
+				this.noteY, this.innerWidth, UiColors.TEXT_SECONDARY);
 	}
 
 	private String prefixFromState() {

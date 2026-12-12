@@ -38,6 +38,7 @@ import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -307,6 +308,56 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			}
 		});
 		LOGGER.info("Gestor: el nombre usa el ancho restante de la fila");
+	}
+
+	/** El aviso del editor cabe entero y los campos de ángulo muestran su rango. */
+	private void verifyEditScreenNoteAndHints(ClientGameTestContext context) {
+		context.setScreen(() -> new NpcEditScreen(null, definition()));
+		context.waitTicks(1);
+		context.runOnClient(client -> {
+			Screen screen = client.gui.screen();
+			if (!(screen instanceof NpcEditScreen)) {
+				throw new AssertionError("No se abrió el editor de NPC");
+			}
+			int noteY = (int) readField(screen, "noteY");
+			int noteHeight = (int) readField(screen, "noteHeight");
+			int bottom = UiLayout.content(client.getWindow().getGuiScaledWidth(),
+					client.getWindow().getGuiScaledHeight(), 620).bottom();
+			if (noteHeight <= 0 || noteY + noteHeight > bottom) {
+				throw new AssertionError("El aviso del editor no cabe entero: " + noteY + "+" + noteHeight
+						+ " > " + bottom);
+			}
+			assertEditHint(screen, "npcplayers.screen.edit.yaw", "npcplayers.screen.edit.yaw_hint");
+			assertEditHint(screen, "npcplayers.screen.edit.pitch", "npcplayers.screen.edit.pitch_hint");
+		});
+		LOGGER.info("Editor: el aviso cabe entero y Giro/Inclinación tienen pista");
+	}
+
+	private static void assertEditHint(Screen screen, String labelKey, String hintKey) {
+		String label = Component.translatable(labelKey).getString();
+		String expected = Component.translatable(hintKey).getString();
+		for (GuiEventListener child : screen.children()) {
+			if (child instanceof EditBox box && box.getMessage().getString().equals(label)) {
+				Object hint = readField(box, "hint");
+				String shown = hint instanceof Component component ? component.getString() : null;
+				if (!expected.equals(shown)) {
+					throw new AssertionError("El campo «" + label + "» no tiene la pista «" + expected + "»: "
+							+ shown);
+				}
+				return;
+			}
+		}
+		throw new AssertionError("No se encontró el campo «" + label + "» del editor");
+	}
+
+	private static Object readField(Object target, String name) {
+		try {
+			Field field = target.getClass().getDeclaredField(name);
+			field.setAccessible(true);
+			return field.get(target);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("No se pudo leer " + name, e);
+		}
 	}
 
 	/** Los botones del detalle y la barra de la lista deben quedar dentro de sus paneles. */
@@ -728,6 +779,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		});
 		captureAll(context, suffix);
 		verifyManagerPanelBounds(context);
+		verifyEditScreenNoteAndHints(context);
 	}
 
 	/** Capturas del gestor con la escala automática de una ventana grande (entra en modo compacto). */
@@ -758,6 +810,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		loadStatePausedFirst();
 		capture(context, "gestor-pausa" + suffix, ManagerScreen::new);
 		verifyManagerPanelBounds(context);
+		verifyEditScreenNoteAndHints(context);
 	}
 
 	private void applyClickSize(ClientGameTestContext context, int windowWidth, int windowHeight, int guiScale,

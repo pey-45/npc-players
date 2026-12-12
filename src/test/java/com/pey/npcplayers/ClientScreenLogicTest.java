@@ -43,6 +43,21 @@ class ClientScreenLogicTest {
 	}
 
 	@Test
+	void savedPositionWrapsYawAndClampsPitch() {
+		SavedPosition wrapped = SavedPosition.normalized(1.0, 64.0, 2.0, 1234.5F, 120.0F, "minecraft:overworld");
+		assertEquals(154.5F, wrapped.yaw(), 0.0001F);
+		assertEquals(90.0F, wrapped.pitch(), 0.0001F);
+		assertTrue(wrapped.yaw() >= -180.0F && wrapped.yaw() <= 180.0F);
+
+		SavedPosition negative = SavedPosition.normalized(0.0, 0.0, 0.0, -900.25F, -120.0F, "minecraft:overworld");
+		assertEquals(179.75F, negative.yaw(), 0.0001F);
+		assertEquals(-90.0F, negative.pitch(), 0.0001F);
+		assertEquals(179.0F, SavedPosition.normalizeYaw(179.0F), 0.0001F);
+		assertEquals(-179.0F, SavedPosition.normalizeYaw(181.0F), 0.0001F);
+		assertEquals(0.0F, SavedPosition.normalizePitch(0.0F), 0.0001F);
+	}
+
+	@Test
 	void formParamsRespectsVisibilityAndTypes() {
 		MoveAction action = new MoveAction();
 		Map<String, String> values = new HashMap<>();
