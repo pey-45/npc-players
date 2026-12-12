@@ -17,9 +17,12 @@ Están resueltos todos los fallos de la prueba del 9-dic (commits f554835, c59c0
 - **Secuencia:** añadir pasos de cualquier tipo; ✎, ↑, ↓ y ✕; guardar o descartar los cambios.
 
 ## Detalles menores
-- Gestor en ventana estrecha (~373×278): la última fila de botones (Exportar/Borrar) tapa el borde inferior del panel de
-  detalle.
-- A 320×240 la barra de desplazamiento de la lista queda en el hueco entre los dos paneles.
+Resueltos (arreglos-f): en la ventana estrecha los botones del detalle quedan dentro del panel, y a 320×240 la barra de la
+lista queda dentro de su panel.
+
+## Pruebas inestables
+- La prueba de juego `move_walks_to_destination` falla de vez en cuando (vista dos veces en unas diez ejecuciones), y al
+  no desconectar a su NPC arrastra al resto por el límite de 1 jugador. Conviene revisarla.
 
 ## Nota para probar a mano
 En este equipo, la app de escritorio de Claude tiene una ventana invisible, siempre encima, en la esquina superior derecha
