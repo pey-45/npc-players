@@ -30,3 +30,11 @@ seguidas sin fallos y con un fallo provocado que no arrastra a las demás.
 En este equipo, la app de escritorio de Claude tiene una ventana invisible, siempre encima, en la esquina superior derecha
 de la pantalla (unos 535×727 px). Los clics de computer use que caen ahí no llegan al juego. Para las pruebas, coloca la
 ventana del juego a la izquierda (por ejemplo, 1490×1110 en la posición 0,0).
+
+## Fallos encontrados en la ronda de cobertura (12-12-2026)
+
+Detalle en `docs/COBERTURA.md`.
+
+1. R2: los NPCs no suman estadísticas de movimiento (`walkingCountsStats` desactivada).
+2. R28: importar una plantilla con acciones desconocidas se rechaza en vez de dejar pasos «no disponibles»
+   (`templateWithUnknownStepPauses` desactivada).
