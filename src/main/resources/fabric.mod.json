@@ -5,7 +5,12 @@
 	"name": "NPC Players",
 	"description": "NPCs que el servidor trata como jugadores reales, con secuencias de acciones configurables desde el juego.",
 	"authors": ["pey"],
-	"license": "All-Rights-Reserved",
+	"contact": {
+		"homepage": "https://github.com/pey-45/npc-players",
+		"sources": "https://github.com/pey-45/npc-players",
+		"issues": "https://github.com/pey-45/npc-players/issues"
+	},
+	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
 		"main": ["com.pey.npcplayers.NpcPlayersMod"],
