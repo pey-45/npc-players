@@ -38,6 +38,10 @@ public final class NpcEditScreen extends NpcScreen {
 	private @Nullable NpcDefinition draft;
 	private boolean creating;
 	private final Map<String, Component> localErrors = new LinkedHashMap<>();
+	/** Texto escrito en cada campo numérico, para conservarlo al reconstruir la pantalla. */
+	private final Map<String, String> rawValues = new LinkedHashMap<>();
+	/** Valor que toma un campo numérico vacío; es lo que muestra su pista en las coordenadas. */
+	private @Nullable SavedPosition fallback;
 
 	private @Nullable EditBox nameBox;
 	private @Nullable EditBox xBox;
@@ -67,6 +71,8 @@ public final class NpcEditScreen extends NpcScreen {
 	private int noteY;
 	private int noteHeight;
 	private int positionButtonWidth;
+	private int mouseX;
+	private int mouseY;
 
 	public NpcEditScreen(Screen parent, @Nullable NpcDefinition definition) {
 		super(Component.translatable(definition == null ? "npcplayers.screen.edit.title.new"
@@ -82,6 +88,10 @@ public final class NpcEditScreen extends NpcScreen {
 			this.draft = this.defaultDefinition();
 		}
 		SavedPosition position = this.draft.position() == null ? this.defaultPosition() : this.draft.position();
+		if (this.fallback == null) {
+			this.fallback = this.creating ? this.defaultPosition() : position;
+		}
+		SavedPosition fallback = this.fallback;
 		UiLayout.Area area = this.editorArea();
 		this.panelX = area.x();
 		this.panelY = area.y();
@@ -106,20 +116,21 @@ public final class NpcEditScreen extends NpcScreen {
 						this.positionButtonWidth, 20)
 				.build());
 
-		this.xBox = this.addCoordinateBox(this.innerX, this.coordinateFieldY, columnWidth,
-				Component.translatable("npcplayers.screen.edit.x"), NpcScreenText.formatNumber(position.x()));
-		this.yBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.coordinateFieldY, columnWidth,
-				Component.translatable("npcplayers.screen.edit.y"), NpcScreenText.formatNumber(position.y()));
-		this.zBox = this.addCoordinateBox(this.innerX + (columnWidth + GAP) * 2, this.coordinateFieldY, columnWidth,
-				Component.translatable("npcplayers.screen.edit.z"), NpcScreenText.formatNumber(position.z()));
-		this.yawBox = this.addCoordinateBox(this.innerX, this.angleFieldY, columnWidth,
+		this.xBox = this.addCoordinateBox("x", this.innerX, this.coordinateFieldY, columnWidth,
+				Component.translatable("npcplayers.screen.edit.x"),
+				Component.literal(NpcScreenText.formatNumber(fallback.x())), position.x());
+		this.yBox = this.addCoordinateBox("y", this.innerX + columnWidth + GAP, this.coordinateFieldY, columnWidth,
+				Component.translatable("npcplayers.screen.edit.y"),
+				Component.literal(NpcScreenText.formatNumber(fallback.y())), position.y());
+		this.zBox = this.addCoordinateBox("z", this.innerX + (columnWidth + GAP) * 2, this.coordinateFieldY,
+				columnWidth, Component.translatable("npcplayers.screen.edit.z"),
+				Component.literal(NpcScreenText.formatNumber(fallback.z())), position.z());
+		this.yawBox = this.addCoordinateBox("yaw", this.innerX, this.angleFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.yaw"),
-				Component.translatable("npcplayers.screen.edit.yaw_hint"),
-				NpcScreenText.formatNumber(position.yaw()));
-		this.pitchBox = this.addCoordinateBox(this.innerX + columnWidth + GAP, this.angleFieldY, columnWidth,
+				Component.translatable("npcplayers.screen.edit.yaw_hint"), position.yaw());
+		this.pitchBox = this.addCoordinateBox("pitch", this.innerX + columnWidth + GAP, this.angleFieldY, columnWidth,
 				Component.translatable("npcplayers.screen.edit.pitch"),
-				Component.translatable("npcplayers.screen.edit.pitch_hint"),
-				NpcScreenText.formatNumber(position.pitch()));
+				Component.translatable("npcplayers.screen.edit.pitch_hint"), position.pitch());
 
 		List<String> dimensions = this.knownDimensions(position.dimension());
 		this.dimensionButton = CycleButton.builder(NpcScreenText::dimensionName, position.dimension())
@@ -173,19 +184,21 @@ public final class NpcEditScreen extends NpcScreen {
 				Component.translatable("npcplayers.screen.edit.note"), this.innerWidth);
 	}
 
-	private EditBox addCoordinateBox(int x, int y, int width, Component narration, String value) {
-		return this.addCoordinateBox(x, y, width, narration, null, value);
-	}
-
-	private EditBox addCoordinateBox(int x, int y, int width, Component narration, @Nullable Component hint,
-			String value) {
+	/**
+	 * Campo numérico. Al crear empieza vacío y su pista dice qué valor tomará; al editar muestra el valor guardado.
+	 * Lo que se haya escrito se conserva al reconstruir la pantalla.
+	 */
+	private EditBox addCoordinateBox(String field, int x, int y, int width, Component narration, Component hint,
+			double value) {
 		EditBox box = new EditBox(this.font, x, y, width, FIELD_HEIGHT, narration);
 		box.setMaxLength(40);
-		box.setValue(value);
-		if (hint != null) {
-			box.setHint(hint);
-		}
-		box.setResponder(text -> this.updateSaveState());
+		String raw = this.rawValues.get(field);
+		box.setValue(raw != null ? raw : this.creating ? "" : NpcScreenText.formatNumber(value));
+		box.setHint(hint);
+		box.setResponder(text -> {
+			this.rawValues.put(field, text);
+			this.updateSaveState();
+		});
 		this.addRenderableWidget(box);
 		return box;
 	}
@@ -194,13 +207,14 @@ public final class NpcEditScreen extends NpcScreen {
 		return new NpcDefinition("", this.defaultPosition(), Sequence.empty(), null);
 	}
 
+	/** Posición del jugador truncada a bloque entero, sin giro ni inclinación. */
 	private SavedPosition defaultPosition() {
 		LocalPlayer player = this.minecraft.player;
 		if (player == null) {
 			return new SavedPosition(0.0, 64.0, 0.0, 0.0F, 0.0F, DEFAULT_DIMENSION);
 		}
-		return SavedPosition.normalized(player.getX(), player.getY(), player.getZ(), player.getYRot(),
-				player.getXRot(), player.level().dimension().identifier().toString());
+		return new SavedPosition(Math.floor(player.getX()), Math.floor(player.getY()), Math.floor(player.getZ()),
+				0.0F, 0.0F, player.level().dimension().identifier().toString());
 	}
 
 	private List<String> serverDimensions() {
@@ -234,19 +248,19 @@ public final class NpcEditScreen extends NpcScreen {
 			return;
 		}
 		if (this.xBox != null) {
-			this.xBox.setValue(NpcScreenText.formatNumber(player.getX()));
+			this.xBox.setValue(NpcScreenText.formatNumber(Math.floor(player.getX())));
 		}
 		if (this.yBox != null) {
-			this.yBox.setValue(NpcScreenText.formatNumber(player.getY()));
+			this.yBox.setValue(NpcScreenText.formatNumber(Math.floor(player.getY())));
 		}
 		if (this.zBox != null) {
-			this.zBox.setValue(NpcScreenText.formatNumber(player.getZ()));
+			this.zBox.setValue(NpcScreenText.formatNumber(Math.floor(player.getZ())));
 		}
 		if (this.yawBox != null) {
-			this.yawBox.setValue(NpcScreenText.formatNumber(SavedPosition.normalizeYaw(player.getYRot())));
+			this.yawBox.setValue(NpcScreenText.formatNumber(Math.round(SavedPosition.normalizeYaw(player.getYRot()))));
 		}
 		if (this.pitchBox != null) {
-			this.pitchBox.setValue(NpcScreenText.formatNumber(SavedPosition.normalizePitch(player.getXRot())));
+			this.pitchBox.setValue(NpcScreenText.formatNumber(Math.round(SavedPosition.normalizePitch(player.getXRot()))));
 		}
 		String dimension = player.level().dimension().identifier().toString();
 		if (this.dimensionButton != null) {
@@ -270,12 +284,12 @@ public final class NpcEditScreen extends NpcScreen {
 			return;
 		}
 		String name = this.nameBox == null ? this.draft.name() : this.nameBox.getValue().trim();
-		Double x = this.read(this.xBox);
-		Double y = this.read(this.yBox);
-		Double z = this.read(this.zBox);
-		Double yaw = this.read(this.yawBox);
-		Double pitch = this.read(this.pitchBox);
 		SavedPosition old = this.draft.position() == null ? this.defaultPosition() : this.draft.position();
+		Double x = this.read(this.xBox, this.fallbackX());
+		Double y = this.read(this.yBox, this.fallbackY());
+		Double z = this.read(this.zBox, this.fallbackZ());
+		Double yaw = this.read(this.yawBox, this.fallbackYaw());
+		Double pitch = this.read(this.pitchBox, this.fallbackPitch());
 		SavedPosition position = new SavedPosition(
 				x == null ? old.x() : x,
 				y == null ? old.y() : y,
@@ -298,41 +312,41 @@ public final class NpcEditScreen extends NpcScreen {
 		this.localErrors.clear();
 		String name = this.nameBox == null ? "" : this.nameBox.getValue().trim();
 		if (!name.isEmpty() && !NpcNames.isValidFormat(name)) {
-			this.localErrors.put("name", Component.translatable("npcplayers.error.name_format"));
+			this.localErrors.put("name", Component.translatable("npcplayers.error.name_format.short"));
 		}
-		Double x = this.read(this.xBox);
-		Double y = this.read(this.yBox);
-		Double z = this.read(this.zBox);
-		Double yaw = this.read(this.yawBox);
-		Double pitch = this.read(this.pitchBox);
+		Double x = this.read(this.xBox, this.fallbackX());
+		Double y = this.read(this.yBox, this.fallbackY());
+		Double z = this.read(this.zBox, this.fallbackZ());
+		Double yaw = this.read(this.yawBox, this.fallbackYaw());
+		Double pitch = this.read(this.pitchBox, this.fallbackPitch());
 		if (x == null && this.xBox != null) {
-			this.localErrors.put("x", Component.translatable("npcplayers.error.not_number"));
+			this.localErrors.put("x", Component.translatable("npcplayers.error.not_number.short"));
 		}
 		if (y == null && this.yBox != null) {
-			this.localErrors.put("y", Component.translatable("npcplayers.error.not_number"));
+			this.localErrors.put("y", Component.translatable("npcplayers.error.not_number.short"));
 		}
 		if (z == null && this.zBox != null) {
-			this.localErrors.put("z", Component.translatable("npcplayers.error.not_number"));
+			this.localErrors.put("z", Component.translatable("npcplayers.error.not_number.short"));
 		}
 		if (yaw == null && this.yawBox != null) {
-			this.localErrors.put("yaw", Component.translatable("npcplayers.error.yaw"));
+			this.localErrors.put("yaw", Component.translatable("npcplayers.error.not_number.short"));
 		} else if (yaw != null && (yaw < -180.0 || yaw > 180.0)) {
-			this.localErrors.put("yaw", Component.translatable("npcplayers.error.yaw"));
+			this.localErrors.put("yaw", Component.translatable("npcplayers.error.range.short", "-180", "180"));
 		}
 		if (pitch == null && this.pitchBox != null) {
-			this.localErrors.put("pitch", Component.translatable("npcplayers.error.pitch"));
+			this.localErrors.put("pitch", Component.translatable("npcplayers.error.not_number.short"));
 		} else if (pitch != null && (pitch < -90.0 || pitch > 90.0)) {
-			this.localErrors.put("pitch", Component.translatable("npcplayers.error.pitch"));
+			this.localErrors.put("pitch", Component.translatable("npcplayers.error.range.short", "-90", "90"));
 		}
 		String dimension = this.dimensionButton == null ? DEFAULT_DIMENSION : this.dimensionButton.getValue();
 		if (!this.serverDimensions().contains(dimension)) {
-			this.localErrors.put("dimension", Component.translatable("npcplayers.error.dimension_missing"));
+			this.localErrors.put("dimension", Component.translatable("npcplayers.error.dimension_missing.short"));
 		}
 		if (y != null) {
 			double minY = dimension.equals("minecraft:overworld") ? -64.0 : 0.0;
 			double maxY = dimension.equals("minecraft:overworld") ? 320.0 : 256.0;
 			if (y < minY || y > maxY) {
-				this.localErrors.put("y", Component.translatable("npcplayers.error.y_out_of_bounds",
+				this.localErrors.put("y", Component.translatable("npcplayers.error.range.short",
 						NpcScreenText.formatNumber(minY), NpcScreenText.formatNumber(maxY)));
 			}
 		}
@@ -345,11 +359,11 @@ public final class NpcEditScreen extends NpcScreen {
 			return;
 		}
 		String name = this.nameBox == null ? "" : this.nameBox.getValue().trim();
-		Double x = this.read(this.xBox);
-		Double y = this.read(this.yBox);
-		Double z = this.read(this.zBox);
-		Double yaw = this.read(this.yawBox);
-		Double pitch = this.read(this.pitchBox);
+		Double x = this.read(this.xBox, this.fallbackX());
+		Double y = this.read(this.yBox, this.fallbackY());
+		Double z = this.read(this.zBox, this.fallbackZ());
+		Double yaw = this.read(this.yawBox, this.fallbackYaw());
+		Double pitch = this.read(this.pitchBox, this.fallbackPitch());
 		if (x == null || y == null || z == null || yaw == null || pitch == null) {
 			this.updateSaveState();
 			return;
@@ -366,13 +380,38 @@ public final class NpcEditScreen extends NpcScreen {
 		return this.initial == null ? "" : this.initial.name();
 	}
 
-	private @Nullable Double read(@Nullable EditBox box) {
+	private SavedPosition fallbackPosition() {
+		return this.fallback != null ? this.fallback : this.defaultPosition();
+	}
+
+	private double fallbackX() {
+		return this.fallbackPosition().x();
+	}
+
+	private double fallbackY() {
+		return this.fallbackPosition().y();
+	}
+
+	private double fallbackZ() {
+		return this.fallbackPosition().z();
+	}
+
+	private double fallbackYaw() {
+		return this.fallbackPosition().yaw();
+	}
+
+	private double fallbackPitch() {
+		return this.fallbackPosition().pitch();
+	}
+
+	/** Número del campo; vacío toma el valor de reserva y un texto que no es número da null. */
+	private @Nullable Double read(@Nullable EditBox box, double whenEmpty) {
 		if (box == null) {
 			return null;
 		}
 		String raw = box.getValue().trim().replace(',', '.');
 		if (raw.isEmpty()) {
-			return null;
+			return whenEmpty;
 		}
 		try {
 			double value = Double.parseDouble(raw);
@@ -415,11 +454,45 @@ public final class NpcEditScreen extends NpcScreen {
 		return error != null ? error : this.localErrors.get(field);
 	}
 
+	/**
+	 * Error bajo un campo: borde rojo en el campo y texto corto debajo. Si no cabe entero, se ve completo al pasar el
+	 * ratón por el campo o por el texto.
+	 */
 	private void drawFieldError(GuiGraphicsExtractor graphics, String field, int x, int y, int maxWidth) {
 		Component error = this.fieldError(field);
-		if (error != null) {
-			graphics.text(this.font, UiDraw.ellipsize(this.font, error, maxWidth), x, y, UiColors.ERROR_TEXT);
+		if (error == null) {
+			return;
 		}
+		FieldBounds target = this.widgetFor(field);
+		if (target != null) {
+			graphics.outline(target.x() - 1, target.y() - 1, target.width() + 2, target.height() + 2,
+					UiColors.ERROR_BORDER);
+		}
+		graphics.text(this.font, UiDraw.ellipsize(this.font, error, maxWidth), x, y + 1, UiColors.ERROR_TEXT);
+		boolean overText = this.mouseX >= x && this.mouseX < x + maxWidth && this.mouseY >= y && this.mouseY < y + 10;
+		boolean overField = target != null && this.mouseX >= target.x() && this.mouseX < target.x() + target.width()
+				&& this.mouseY >= target.y() && this.mouseY < target.y() + target.height();
+		if ((overText || overField) && this.font.width(error) > maxWidth) {
+			graphics.setTooltipForNextFrame(this.font, error, this.mouseX, this.mouseY);
+		}
+	}
+
+	private record FieldBounds(int x, int y, int width, int height) {
+	}
+
+	private @Nullable FieldBounds widgetFor(String field) {
+		net.minecraft.client.gui.components.AbstractWidget widget = switch (field) {
+			case "name" -> this.nameBox;
+			case "x" -> this.xBox;
+			case "y" -> this.yBox;
+			case "z" -> this.zBox;
+			case "yaw" -> this.yawBox;
+			case "pitch" -> this.pitchBox;
+			case "dimension" -> this.dimensionButton;
+			default -> null;
+		};
+		return widget == null ? null
+				: new FieldBounds(widget.getX(), widget.getY(), widget.getWidth(), widget.getHeight());
 	}
 
 	private @Nullable Component headerError() {
@@ -434,6 +507,8 @@ public final class NpcEditScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		this.mouseX = mouseX;
+		this.mouseY = mouseY;
 		UiLayout.Area area = this.editorArea();
 		UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
 		UiDraw.notice(graphics, this.innerX, this.sequenceY, this.innerWidth, 30, UiColors.PANEL_DARK, UiColors.BORDER);

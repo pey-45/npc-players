@@ -28,6 +28,7 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -331,6 +332,34 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			assertEditHint(screen, "npcplayers.screen.edit.pitch", "npcplayers.screen.edit.pitch_hint");
 		});
 		LOGGER.info("Editor: el aviso cabe entero y Giro/Inclinación tienen pista");
+
+		context.setScreen(() -> new NpcEditScreen(null, null));
+		context.waitTicks(1);
+		context.runOnClient(client -> {
+			Screen screen = client.gui.screen();
+			String[] coords = {
+					NpcScreenText.formatNumber(Math.floor(client.player.getX())),
+					NpcScreenText.formatNumber(Math.floor(client.player.getY())),
+					NpcScreenText.formatNumber(Math.floor(client.player.getZ())) };
+			String[] fields = { "xBox", "yBox", "zBox", "yawBox", "pitchBox" };
+			for (int i = 0; i < fields.length; i++) {
+				EditBox box = (EditBox) readField(screen, fields[i]);
+				if (!box.getValue().isEmpty()) {
+					throw new AssertionError("Al crear, " + fields[i] + " debe estar vacío: " + box.getValue());
+				}
+				if (i < 3) {
+					Object hint = readField(box, "hint");
+					String shown = hint instanceof Component component ? component.getString() : null;
+					if (!coords[i].equals(shown)) {
+						throw new AssertionError("La pista de " + fields[i] + " debe ser " + coords[i] + ": " + shown);
+					}
+				}
+			}
+			if (!((Map<?, ?>) readField(screen, "localErrors")).isEmpty()) {
+				throw new AssertionError("Al crear no debe haber errores: " + readField(screen, "localErrors"));
+			}
+		});
+		LOGGER.info("Editor nuevo: campos vacíos, pistas con la posición truncada y sin errores");
 	}
 
 	private static void assertEditHint(Screen screen, String labelKey, String hintKey) {
@@ -865,6 +894,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		loadState(5, true);
 		capture(context, "sin-permiso" + suffix, NoPermissionScreen::new);
 		capture(context, "editar" + suffix, () -> new NpcEditScreen(null, granjero));
+		capture(context, "nuevo" + suffix, () -> new NpcEditScreen(null, null));
 		capture(context, "editar-errores" + suffix, () -> new NpcEditScreen(null, invalidDefinition()));
 		capture(context, "aparecer" + suffix, () -> new SpawnDialogScreen(null, granjeroSummary));
 
