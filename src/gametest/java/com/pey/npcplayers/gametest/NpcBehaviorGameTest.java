@@ -37,6 +37,7 @@ import net.minecraft.server.players.SleepStatus;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
@@ -170,6 +171,29 @@ public class NpcBehaviorGameTest {
 			helper.runAfterDelay(5, () -> {
 				helper.assertTrue(npc.getX() - before > 0.05,
 						"Empujar debe mover al NPC, x pasó de " + before + " a " + npc.getX());
+				finish(helper);
+			});
+		});
+	}
+
+	/** El empuje que aplica un jugador (p. ej. una estocada) mueve al NPC; sin el mixin se anularía. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void npcKeepsPlayerKnockback(GameTestHelper helper) {
+		ground(helper);
+		String name = "BehKnock";
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, Sequence.empty(), npc -> {
+			Player attacker = helper.makeMockServerPlayer(GameType.SURVIVAL);
+			attacker.setYRot(-90.0F);
+			double before = npc.getX();
+			// Velocidad pendiente de enviar, como tras un golpe de hoglin o ravager: es cuando vanilla la anularía
+			npc.syncVelocity = true;
+			attacker.causeExtraKnockback(npc, 0.4F, npc.getDeltaMovement(),
+					attacker.damageSources().playerAttack(attacker), 0.0F, false);
+			helper.assertTrue(npc.getDeltaMovement().x > 0.1,
+					"El empuje debe darle velocidad al NPC, velocidad: " + npc.getDeltaMovement());
+			helper.runAfterDelay(5, () -> {
+				helper.assertTrue(npc.getX() - before > 0.05,
+						"El empuje debe mover al NPC, x pasó de " + before + " a " + npc.getX());
 				finish(helper);
 			});
 		});

@@ -1,5 +1,7 @@
 package com.pey.npcplayers.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.pey.npcplayers.npc.NpcPacketListener;
 import com.pey.npcplayers.npc.NpcPlayer;
 import net.minecraft.network.Connection;
@@ -11,7 +13,6 @@ import net.minecraft.server.players.PlayerList;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(PlayerList.class)
@@ -27,17 +28,21 @@ public abstract class PlayerListMixin {
 		}
 	}
 
-	/** Crea un listener falso para los NPC en lugar del listener de red normal. */
-	@Redirect(
+	/**
+	 * Crea un listener falso para los NPC en lugar del listener de red normal.
+	 * WrapOperation (no Redirect) para convivir con el Redirect equivalente de Carpet.
+	 */
+	@WrapOperation(
 			method = "placeNewPlayer",
 			at = @At(
 					value = "NEW",
 					target = "(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)Lnet/minecraft/server/network/ServerGamePacketListenerImpl;"
 			)
 	)
-	private ServerGamePacketListenerImpl npcplayers$replaceListener(MinecraftServer server, Connection connection, ServerPlayer player, CommonListenerCookie cookie) {
+	private ServerGamePacketListenerImpl npcplayers$replaceListener(MinecraftServer server, Connection connection, ServerPlayer player,
+			CommonListenerCookie cookie, Operation<ServerGamePacketListenerImpl> original) {
 		return player instanceof NpcPlayer npc
 				? new NpcPacketListener(server, connection, npc, cookie)
-				: new ServerGamePacketListenerImpl(server, connection, player, cookie);
+				: original.call(server, connection, player, cookie);
 	}
 }
