@@ -86,7 +86,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 				Component.translatable("npcplayers.screen.sequence.times"));
 		this.timesBox.setMaxLength(9);
 		this.timesBox.setValue(Integer.toString(this.sequence.times()));
-		this.timesBox.setHint(Component.translatable("npcplayers.screen.sequence.times"));
+		UiDraw.hint(this.timesBox, this.font, Component.translatable("npcplayers.screen.sequence.times"));
 		this.addRenderableWidget(this.timesBox);
 		this.timesBox.visible = this.sequence.repeat() == RepeatMode.TIMES;
 

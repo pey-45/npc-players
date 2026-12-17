@@ -59,6 +59,8 @@ public final class NpcEditScreen extends NpcScreen {
 	private int nameLineY;
 	private int coordinateLabelY;
 	private int coordinateFieldY;
+	private int angleLabelY;
+	private int angleFieldY;
 	private int coordinateErrorY;
 	private int dimensionY;
 	private int separatorY;
@@ -87,35 +89,39 @@ public final class NpcEditScreen extends NpcScreen {
 		UiLayout.Area area = this.content(UiLayout.FORM_WIDTH);
 		this.innerX = area.x();
 		this.innerWidth = area.width();
-		this.computeLayout(area.y());
-		int columnWidth = this.coordinateWidth();
-		int lastColumnWidth = Math.max(columnWidth, this.innerWidth - (columnWidth + FIELD_GAP) * 4);
+		this.computeLayout(area.y(), 0);
+		if (this.sequenceY + FIELD_HEIGHT > UiLayout.footerY(this.height) - 4) {
+			this.computeLayout(area.y(), 2);
+		}
 
 		this.nameBox = new EditBox(this.font, this.innerX, this.nameFieldY, this.innerWidth, FIELD_HEIGHT,
 				Component.translatable("npcplayers.screen.edit.name"));
 		this.nameBox.setMaxLength(NpcNames.MAX);
 		this.nameBox.setValue(this.draft.name());
-		this.nameBox.setHint(Component.translatable("npcplayers.screen.edit.name_hint_short"));
+		UiDraw.hint(this.nameBox, this.font, Component.translatable("npcplayers.screen.edit.name_hint_short"));
 		this.nameBox.setResponder(value -> this.updateSaveState());
 		this.addRenderableWidget(this.nameBox);
 
-		this.xBox = this.addCoordinateBox("x", this.coordinateX(0), this.coordinateFieldY, columnWidth,
+		// Posición: X Y Z en una fila de tres; Giro e Inclinación debajo, en dos
+		int third = UiLayout.buttonWidth(this.innerWidth, 3, FIELD_GAP);
+		int half = UiLayout.buttonWidth(this.innerWidth, 2, FIELD_GAP);
+		this.xBox = this.addCoordinateBox("x", this.columnX(0, 3), this.coordinateFieldY, third,
 				Component.translatable("npcplayers.screen.edit.x"),
 				Component.literal(NpcScreenText.formatNumber(fallback.x())), position.x());
-		this.yBox = this.addCoordinateBox("y", this.coordinateX(1), this.coordinateFieldY, columnWidth,
+		this.yBox = this.addCoordinateBox("y", this.columnX(1, 3), this.coordinateFieldY, third,
 				Component.translatable("npcplayers.screen.edit.y"),
 				Component.literal(NpcScreenText.formatNumber(fallback.y())), position.y());
-		this.zBox = this.addCoordinateBox("z", this.coordinateX(2), this.coordinateFieldY, columnWidth,
+		this.zBox = this.addCoordinateBox("z", this.columnX(2, 3), this.coordinateFieldY, this.lastWidth(3),
 				Component.translatable("npcplayers.screen.edit.z"),
 				Component.literal(NpcScreenText.formatNumber(fallback.z())), position.z());
-		this.yawBox = this.addCoordinateBox("yaw", this.coordinateX(3), this.coordinateFieldY, columnWidth,
+		this.yawBox = this.addCoordinateBox("yaw", this.columnX(0, 2), this.angleFieldY, half,
 				Component.translatable("npcplayers.screen.edit.yaw"),
 				Component.translatable("npcplayers.screen.edit.yaw_hint"), position.yaw());
-		this.pitchBox = this.addCoordinateBox("pitch", this.coordinateX(4), this.coordinateFieldY, lastColumnWidth,
+		this.pitchBox = this.addCoordinateBox("pitch", this.columnX(1, 2), this.angleFieldY, this.lastWidth(2),
 				Component.translatable("npcplayers.screen.edit.pitch"),
 				Component.translatable("npcplayers.screen.edit.pitch_hint"), position.pitch());
 
-		int halfWidth = UiLayout.buttonWidth(this.innerWidth, 2, FIELD_GAP);
+		int halfWidth = half;
 		List<String> dimensions = this.knownDimensions(position.dimension());
 		this.dimensionButton = CycleButton.builder(NpcScreenText::dimensionName, position.dimension())
 				.withValues(dimensions)
@@ -150,26 +156,32 @@ public final class NpcEditScreen extends NpcScreen {
 		this.updateSaveState();
 	}
 
-	/** Filas compactas: etiqueta 9 + hueco 2 + campo 20, con una línea reservada de 11 bajo Nombre y Posición. */
-	private void computeLayout(int topY) {
+	/**
+	 * Filas compactas: etiqueta 9 + hueco 2 + campo 20, con una línea reservada de 11 bajo Nombre y Posición.
+	 * En ventanas bajas (squeeze 2) se recortan los huecos entre filas para que la secuencia no pise el pie.
+	 */
+	private void computeLayout(int topY, int squeeze) {
 		this.nameLabelY = topY;
 		this.nameFieldY = this.nameLabelY + 11;
 		this.nameLineY = this.nameFieldY + FIELD_HEIGHT + 2;
-		this.coordinateLabelY = this.nameLineY + 11 + 4;
+		this.coordinateLabelY = this.nameLineY + 11 + 4 - squeeze;
 		this.coordinateFieldY = this.coordinateLabelY + 11;
-		this.coordinateErrorY = this.coordinateFieldY + FIELD_HEIGHT + 2;
-		this.dimensionY = this.coordinateErrorY + 11 + 1;
-		this.separatorY = this.dimensionY + FIELD_HEIGHT + 8;
-		this.sequenceY = this.separatorY + 1 + 6;
+		this.angleLabelY = this.coordinateFieldY + FIELD_HEIGHT + 4 - squeeze;
+		this.angleFieldY = this.angleLabelY + 11;
+		this.coordinateErrorY = this.angleFieldY + FIELD_HEIGHT + 2;
+		this.dimensionY = this.coordinateErrorY + 11 + 1 - squeeze / 2;
+		this.separatorY = this.dimensionY + FIELD_HEIGHT + 8 - squeeze * 2;
+		this.sequenceY = this.separatorY + 1 + 6 - squeeze * 2;
 	}
 
-	/** Ancho de cada una de las cinco columnas de posición. */
-	private int coordinateWidth() {
-		return Math.max(1, (this.innerWidth - FIELD_GAP * 4) / 5);
+	/** Inicio de la columna index de una fila con count columnas iguales. */
+	private int columnX(int index, int count) {
+		return this.innerX + index * (UiLayout.buttonWidth(this.innerWidth, count, FIELD_GAP) + FIELD_GAP);
 	}
 
-	private int coordinateX(int index) {
-		return this.innerX + index * (this.coordinateWidth() + FIELD_GAP);
+	/** La última columna se queda con el sobrante del redondeo para acabar en el borde derecho. */
+	private int lastWidth(int count) {
+		return this.innerX + this.innerWidth - this.columnX(count - 1, count);
 	}
 
 	/**
@@ -182,7 +194,7 @@ public final class NpcEditScreen extends NpcScreen {
 		box.setMaxLength(40);
 		String raw = this.rawValues.get(field);
 		box.setValue(raw != null ? raw : this.creating ? "" : NpcScreenText.formatNumber(value));
-		box.setHint(hint);
+		UiDraw.hint(box, this.font, hint);
 		box.setResponder(text -> {
 			this.rawValues.put(field, text);
 			this.updateSaveState();
@@ -461,7 +473,7 @@ public final class NpcEditScreen extends NpcScreen {
 			case "y" -> Component.translatable("npcplayers.screen.edit.y");
 			case "z" -> Component.translatable("npcplayers.screen.edit.z");
 			case "yaw" -> Component.translatable("npcplayers.screen.edit.yaw");
-			case "pitch" -> Component.translatable("npcplayers.screen.edit.pitch_short");
+			case "pitch" -> Component.translatable("npcplayers.screen.edit.pitch");
 			case "dimension" -> Component.translatable("npcplayers.screen.edit.dimension");
 			default -> Component.literal(field);
 		};
@@ -617,15 +629,15 @@ public final class NpcEditScreen extends NpcScreen {
 		this.drawNameLine(graphics);
 
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.x"),
-				this.coordinateX(0), this.coordinateLabelY);
+				this.columnX(0, 3), this.coordinateLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.y"),
-				this.coordinateX(1), this.coordinateLabelY);
+				this.columnX(1, 3), this.coordinateLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.z"),
-				this.coordinateX(2), this.coordinateLabelY);
+				this.columnX(2, 3), this.coordinateLabelY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.yaw"),
-				this.coordinateX(3), this.coordinateLabelY);
-		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.pitch_short"),
-				this.coordinateX(4), this.coordinateLabelY);
+				this.columnX(0, 2), this.angleLabelY);
+		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.pitch"),
+				this.columnX(1, 2), this.angleLabelY);
 		this.drawPositionErrors(graphics);
 
 		UiDraw.separator(graphics, this.innerX, this.separatorY, this.innerWidth);

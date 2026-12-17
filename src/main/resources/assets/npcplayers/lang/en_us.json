@@ -416,7 +416,6 @@
   "npcplayers.screen.params.no_preview": "Preview unavailable.",
   "npcplayers.screen.config.nonops_yes": "Yes",
   "npcplayers.screen.edit.will_look": "Will look like",
-  "npcplayers.screen.edit.pitch_short": "Pitch",
   "npcplayers.screen.spawn.saved.action": "At its saved position",
   "npcplayers.screen.spawn.here.action": "Here, where I am",
   "npcplayers.screen.config.title_full": "NPC Players settings",

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -135,6 +136,11 @@ public final class UiDraw {
 		String ellipsis = "…";
 		int available = Math.max(0, width - font.width(ellipsis));
 		return font.plainSubstrByWidth(text, available) + ellipsis;
+	}
+
+	/** Pista del campo recortada con «…»: vanilla no la recorta y se sale del borde. */
+	public static void hint(EditBox box, Font font, Component hint) {
+		box.setHint(ellipsize(font, hint, box.getInnerWidth()));
 	}
 
 	public static Component ellipsize(Font font, Component text, int width) {
