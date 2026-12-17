@@ -1,5 +1,6 @@
 package com.pey.npcplayers.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.action.NpcAction;
 import com.pey.npcplayers.client.net.ClientNet;
@@ -225,20 +226,16 @@ public final class SequenceEditorScreen extends NpcScreen {
 		this.reloadSteps();
 	}
 
-	private void moveStep(int index, int delta) {
+	/** Mueve el paso index a la posición target y lo deja seleccionado. */
+	private void moveStep(int index, int target) {
 		List<Step> steps = new ArrayList<>(this.sequence.steps());
-		int target = index + delta;
-		if (index < 0 || index >= steps.size() || target < 0 || target >= steps.size()) {
+		if (index < 0 || index >= steps.size() || target < 0 || target >= steps.size() || index == target) {
 			return;
 		}
 		Step step = steps.remove(index);
 		steps.add(target, step);
 		this.sequence = new Sequence(this.sequence.repeat(), this.sequence.times(), steps);
-		if (this.selectedIndex == index) {
-			this.selectedIndex = target;
-		} else if (this.selectedIndex == target) {
-			this.selectedIndex = index;
-		}
+		this.selectedIndex = target;
 		this.reloadSteps();
 	}
 
@@ -348,8 +345,92 @@ public final class SequenceEditorScreen extends NpcScreen {
 	}
 
 	private final class StepListWidget extends ContainerObjectSelectionList<StepEntry> {
+		/** Paso que se está arrastrando (-1 si ninguno) y si ya se ha movido lo bastante para contar. */
+		private int dragFrom = -1;
+		private boolean dragMoved;
+		private double dragStartY;
+
 		private StepListWidget(Minecraft minecraft, int width, int height, int y, int itemHeight) {
 			super(minecraft, width, height, y, itemHeight);
+		}
+
+		private void startDrag(int index, double mouseY) {
+			this.dragFrom = index;
+			this.dragMoved = false;
+			this.dragStartY = mouseY;
+		}
+
+		/** Hueco de inserción (0..n) bajo la Y del ratón. */
+		private boolean isHoveredRow(StepEntry entry) {
+			return this.getHovered() == entry;
+		}
+
+		private boolean isDraggingStep() {
+			return this.dragFrom >= 0 && this.dragMoved;
+		}
+
+		private int dropSlot(double mouseY) {
+			List<StepEntry> entries = this.children();
+			for (int i = 0; i < entries.size(); i++) {
+				StepEntry entry = entries.get(i);
+				if (mouseY < entry.getY() + entry.getHeight() / 2.0) {
+					return i;
+				}
+			}
+			return entries.size();
+		}
+
+		@Override
+		public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+			if (this.dragFrom < 0) {
+				return super.mouseDragged(event, dx, dy);
+			}
+			if (Math.abs(event.y() - this.dragStartY) > 3.0) {
+				this.dragMoved = true;
+			}
+			// Desplaza la lista si se arrastra cerca de los bordes
+			if (event.y() < this.getY() + 8) {
+				this.setScrollAmount(this.scrollAmount() - 4.0);
+			} else if (event.y() > this.getBottom() - 8) {
+				this.setScrollAmount(this.scrollAmount() + 4.0);
+			}
+			return true;
+		}
+
+		@Override
+		public boolean mouseReleased(MouseButtonEvent event) {
+			if (this.dragFrom >= 0) {
+				int from = this.dragFrom;
+				boolean moved = this.dragMoved;
+				this.dragFrom = -1;
+				this.dragMoved = false;
+				if (moved) {
+					int slot = this.dropSlot(event.y());
+					SequenceEditorScreen.this.moveStep(from, slot > from ? slot - 1 : slot);
+					return true;
+				}
+			}
+			return super.mouseReleased(event);
+		}
+
+		@Override
+		public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+			super.extractWidgetRenderState(graphics, mouseX, mouseY, a);
+			if (this.dragFrom < 0 || !this.dragMoved || this.children().isEmpty()) {
+				return;
+			}
+			// Línea donde caerá el paso
+			List<StepEntry> entries = this.children();
+			int slot = this.dropSlot(mouseY);
+			// Justo encima o debajo del paso arrastrado no cambia nada: sin línea
+			if (slot == this.dragFrom || slot == this.dragFrom + 1) {
+				return;
+			}
+			int lineY = slot < entries.size() ? entries.get(slot).getY() - 1
+					: entries.get(entries.size() - 1).getY() + entries.get(entries.size() - 1).getHeight() - 1;
+			lineY = Math.max(this.getY(), Math.min(this.getBottom() - 2, lineY));
+			graphics.fill(this.getRowLeft(), lineY - 1, this.getRowLeft() + this.getRowWidth(), lineY + 1,
+					UiColors.ROW_SELECTED_BORDER);
 		}
 
 		private void setSteps(List<Step> steps) {
@@ -409,9 +490,9 @@ public final class SequenceEditorScreen extends NpcScreen {
 				this.buttons.add(iconButton(Component.literal("✎"), "npcplayers.screen.sequence.edit.tooltip",
 						() -> this.edit()));
 				this.buttons.add(iconButton(Component.literal("↑"), "npcplayers.screen.sequence.up.tooltip",
-						() -> SequenceEditorScreen.this.moveStep(this.index, -1)));
+						() -> SequenceEditorScreen.this.moveStep(this.index, this.index - 1)));
 				this.buttons.add(iconButton(Component.literal("↓"), "npcplayers.screen.sequence.down.tooltip",
-						() -> SequenceEditorScreen.this.moveStep(this.index, 1)));
+						() -> SequenceEditorScreen.this.moveStep(this.index, this.index + 1)));
 				this.buttons.add(iconButton(Component.literal("✕").withStyle(style -> style.withColor(UiColors.ERROR)),
 						"npcplayers.screen.sequence.remove.tooltip",
 						() -> SequenceEditorScreen.this.removeStep(this.index)));
@@ -438,6 +519,13 @@ public final class SequenceEditorScreen extends NpcScreen {
 							new Step(this.step.action(), params)), this.index + 1));
 		}
 
+		// Los botones salen en el paso seleccionado y en el que tiene el ratón encima
+		private boolean showsButtons() {
+			StepListWidget list = SequenceEditorScreen.this.listWidget;
+			return !SequenceEditorScreen.this.readOnly && list != null && !this.buttons.isEmpty()
+					&& (list.getSelected() == this || list.isHoveredRow(this) && !list.isDraggingStep());
+		}
+
 		private boolean isSelectedRow() {
 			StepListWidget list = SequenceEditorScreen.this.listWidget;
 			return !SequenceEditorScreen.this.readOnly && list != null && list.getSelected() == this;
@@ -457,11 +545,13 @@ public final class SequenceEditorScreen extends NpcScreen {
 			if (super.mouseClicked(event, doubleClick)) {
 				return true;
 			}
-			if (SequenceEditorScreen.this.readOnly || event.button() != 0) {
+			if (SequenceEditorScreen.this.readOnly || event.button() != InputConstants.MOUSE_BUTTON_LEFT) {
 				return false;
 			}
 			if (doubleClick) {
 				this.edit();
+			} else if (SequenceEditorScreen.this.listWidget != null) {
+				SequenceEditorScreen.this.listWidget.startDrag(this.index, event.y());
 			}
 			return true;
 		}
@@ -475,7 +565,9 @@ public final class SequenceEditorScreen extends NpcScreen {
 			int height = ROW_VISUAL_HEIGHT;
 			boolean selected = this.isSelectedRow();
 			UiDraw.glassRow(graphics, x, y, width, height, selected);
-			if (hovered && !selected && !SequenceEditorScreen.this.readOnly) {
+			// Al arrastrar solo se resalta el hueco de destino
+			if (hovered && !selected && !SequenceEditorScreen.this.readOnly
+					&& !SequenceEditorScreen.this.listWidget.isDraggingStep()) {
 				graphics.fill(x, y, x + width, y + height, 0x14FFFFFF);
 			}
 			boolean current = this.isCurrentRow();
@@ -498,7 +590,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 					: unrecorded ? UiColors.WARN_TEXT : UiColors.ONLINE;
 			graphics.text(font, UiDraw.ellipsize(font, actionName, nameWidth), nameX, textY, nameColor);
 
-			boolean showButtons = selected && !this.buttons.isEmpty();
+			boolean showButtons = this.showsButtons();
 			int buttonsWidth = this.buttons.size() * ICON_SIZE
 					+ Math.max(0, this.buttons.size() - 1) * ICON_GAP;
 			Component status = showButtons ? null : this.statusText();
@@ -569,12 +661,12 @@ public final class SequenceEditorScreen extends NpcScreen {
 
 		@Override
 		public List<? extends GuiEventListener> children() {
-			return this.isSelectedRow() ? this.buttons : List.of();
+			return this.showsButtons() ? this.buttons : List.of();
 		}
 
 		@Override
 		public List<? extends NarratableEntry> narratables() {
-			return this.isSelectedRow() ? this.buttons : List.of();
+			return this.showsButtons() ? this.buttons : List.of();
 		}
 	}
 }

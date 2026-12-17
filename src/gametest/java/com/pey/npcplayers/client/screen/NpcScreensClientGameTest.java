@@ -133,6 +133,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		verifyManagerClicks(context);
 		verifyAddStepClicks(context);
 		verifySequenceClicks(context);
+		verifySequenceDrag(context);
 	}
 
 	/** Pulsa con ratón real cada botón activo del gestor en sus cuatro estados. */
@@ -210,8 +211,16 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 					continue;
 				}
 				GuiEventListener entry = list.children().get(row);
-				if (!(entry instanceof ContainerEventHandler container) || icon >= container.children().size()) {
+				// Los iconos solo existen en la fila seleccionada: se pulsa antes su número
+				ScreenRectangle rowRect = entry.getRectangle();
+				if (!list.getRectangle().containsPoint(rowRect.left() + 8, rowRect.top() + rowRect.height() / 2)) {
 					continue;
+				}
+				clickLogical(context, rowRect.left() + 8, rowRect.top() + rowRect.height() / 2.0);
+				context.getInput().setCursorPos(0, 0);
+				context.waitTicks(2);
+				if (!(entry instanceof ContainerEventHandler container) || icon >= container.children().size()) {
+					throw new AssertionError("La fila " + row + " seleccionada debe tener 4 iconos");
 				}
 				GuiEventListener button = container.children().get(icon);
 				ScreenRectangle rectangle = button.getRectangle();
@@ -650,6 +659,42 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		assertRoutesTo(screen, row, "fila " + index);
 		clickWidget(context, row);
 		context.waitTicks(1);
+	}
+
+	/** Arrastra el primer paso hasta debajo del cuarto: debe quedar en la posición 4 y seleccionado. */
+	private void verifySequenceDrag(ClientGameTestContext context) {
+		context.setScreen(() -> new SequenceEditorScreen(null, definition(), null, null));
+		context.waitTicks(1);
+		Screen screen = context.computeOnClient(client -> client.gui.screen());
+		ContainerObjectSelectionList<?> list = findList(screen);
+		if (list == null || list.children().size() < 5) {
+			throw new AssertionError("El editor de secuencia debe tener al menos 5 pasos");
+		}
+		Sequence before = sequenceOf(screen);
+		ScreenRectangle first = list.children().get(0).getRectangle();
+		ScreenRectangle fourth = list.children().get(3).getRectangle();
+		double x = first.left() + first.width() / 3.0;
+		moveCursorLogical(context, x, first.top() + first.height() / 2.0);
+		context.getInput().holdMouse(1);
+		context.waitTick();
+		moveCursorLogical(context, x, first.top() + first.height() / 2.0 + 6);
+		moveCursorLogical(context, x, fourth.top() + fourth.height() * 0.8);
+		context.getInput().releaseMouse(1);
+		context.waitTick();
+		Sequence after = sequenceOf(context.computeOnClient(client -> client.gui.screen()));
+		if (after == null || !after.steps().get(3).equals(before.steps().get(0))
+				|| !after.steps().get(0).equals(before.steps().get(1))) {
+			throw new AssertionError("Arrastrar el paso 1 bajo el 4 no lo movió a la posición 4");
+		}
+		LOGGER.info("Secuencia: arrastrar un paso lo cambia de posición");
+	}
+
+	private void moveCursorLogical(ClientGameTestContext context, double x, double y) {
+		double[] physical = context.computeOnClient(client -> new double[] {
+				x * client.getWindow().getScreenWidth() / client.getWindow().getGuiScaledWidth(),
+				y * client.getWindow().getScreenHeight() / client.getWindow().getGuiScaledHeight() });
+		context.getInput().setCursorPos(physical[0], physical[1]);
+		context.waitTick();
 	}
 
 	/** Mueve el cursor con la posición física que usa MouseHandler y pulsa el botón izquierdo. */
