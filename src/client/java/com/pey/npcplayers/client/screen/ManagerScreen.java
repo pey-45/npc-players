@@ -198,7 +198,7 @@ public final class ManagerScreen extends NpcScreen {
 	}
 
 	private static Component startLabel() {
-		return Component.translatable("npcplayers.screen.manager.start").copy().append(" ▶");
+		return Component.literal("▶ ").append(Component.translatable("npcplayers.screen.manager.start"));
 	}
 
 	private static Component pauseLabel() {

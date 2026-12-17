@@ -13,8 +13,9 @@ public record SavedPosition(double x, double y, double z, float yaw, float pitch
 		return Mth.clamp(pitch, -90.0F, 90.0F);
 	}
 
-	/** Posición de un jugador o comando con el giro y la inclinación saneados. */
+	/** Posición actual de un jugador o comando: coordenadas truncadas a bloque entero y giro e inclinación saneados. */
 	public static SavedPosition normalized(double x, double y, double z, float yaw, float pitch, String dimension) {
-		return new SavedPosition(x, y, z, normalizeYaw(yaw), normalizePitch(pitch), dimension);
+		return new SavedPosition(Math.floor(x), Math.floor(y), Math.floor(z), normalizeYaw(yaw), normalizePitch(pitch),
+				dimension);
 	}
 }

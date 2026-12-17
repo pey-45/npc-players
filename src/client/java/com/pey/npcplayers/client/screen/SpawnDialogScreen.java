@@ -153,7 +153,8 @@ public final class SpawnDialogScreen extends NpcScreen {
 		if (player == null) {
 			return Component.translatable("npcplayers.screen.spawn.here.detail.none");
 		}
-		SavedPosition position = new SavedPosition(player.getX(), player.getY(), player.getZ(), 0.0F, 0.0F,
+		// Igual que la que usará el servidor: truncada a bloque entero
+		SavedPosition position = SavedPosition.normalized(player.getX(), player.getY(), player.getZ(), 0.0F, 0.0F,
 				player.level().dimension().identifier().toString());
 		return Component.translatable("npcplayers.screen.spawn.saved.detail",
 				NpcScreenText.positionShort(position));

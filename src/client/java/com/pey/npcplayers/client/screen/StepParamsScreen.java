@@ -362,9 +362,10 @@ public final class StepParamsScreen extends NpcScreen {
 			y = (double) hit.getBlockPos().getY();
 			z = (double) hit.getBlockPos().getZ();
 		} else if (this.minecraft.player != null) {
-			x = this.minecraft.player.getX();
-			y = this.minecraft.player.getY();
-			z = this.minecraft.player.getZ();
+			// Posición actual truncada a bloque entero, como en el resto de pantallas
+			x = Math.floor(this.minecraft.player.getX());
+			y = Math.floor(this.minecraft.player.getY());
+			z = Math.floor(this.minecraft.player.getZ());
 		} else {
 			return;
 		}

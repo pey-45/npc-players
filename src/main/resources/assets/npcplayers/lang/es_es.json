@@ -417,7 +417,7 @@
   "npcplayers.screen.config.nonops_yes": "Sí",
   "npcplayers.screen.edit.will_look": "Se verá como",
   "npcplayers.screen.spawn.saved.action": "En su posición guardada",
-  "npcplayers.screen.spawn.here.action": "Aquí, donde estoy",
+  "npcplayers.screen.spawn.here.action": "En mi posición actual",
   "npcplayers.screen.config.title_full": "Configuración de NPC Players",
   "npcplayers.screen.config.nonops_all": "Usar el mod: Todos los jugadores",
   "npcplayers.screen.config.nonops_ops": "Usar el mod: Solo operadores",
