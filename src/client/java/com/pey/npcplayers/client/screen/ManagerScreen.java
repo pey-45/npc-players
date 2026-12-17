@@ -284,13 +284,6 @@ public final class ManagerScreen extends NpcScreen {
 		if (this.checkPendingDetail()) {
 			return;
 		}
-		// Vuelta del inventario abierto desde el diálogo de borrar, con el resumen ya actualizado.
-		NpcSummary deleteReturn = ClientNpcState.takeDeleteReturn();
-		if (deleteReturn != null) {
-			this.selectNpc(deleteReturn.name());
-			this.minecraft.gui.setScreen(new ConfirmDeleteScreen(this, deleteReturn));
-			return;
-		}
 		NpcListData data = ClientNpcState.list();
 		boolean hasData = data != null && !data.npcs().isEmpty();
 		if (hasData != this.hadData) {
@@ -396,8 +389,9 @@ public final class ManagerScreen extends NpcScreen {
 		this.setActive(this.spawnButton, exists && !online && summary.position() != null);
 
 		if (this.inventoryButton != null) {
-			this.inventoryButton.setTooltip(online ? null
-					: Tooltip.create(Component.translatable("npcplayers.screen.manager.inventory.tooltip")));
+			this.inventoryButton.setTooltip(Tooltip.create(Component.translatable(online
+					? "npcplayers.screen.manager.inventory.tooltip.online"
+					: "npcplayers.screen.manager.inventory.tooltip")));
 		}
 		if (this.spawnButton != null) {
 			this.spawnButton.setTooltip(exists && summary.position() == null

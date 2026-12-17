@@ -19,6 +19,7 @@ import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.model.Step;
 import com.pey.npcplayers.net.ServerNetHandlers;
+import com.pey.npcplayers.menu.NpcInventoryMenu;
 import com.pey.npcplayers.npc.NpcManager;
 import com.pey.npcplayers.npc.NpcPlayer;
 import com.pey.npcplayers.store.NpcJson;
@@ -42,7 +43,8 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.client.gui.components.ObjectSelectionList;
@@ -123,7 +125,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			verifyManagerErrorPriority(context);
 			verifyRealFlow(context, singleplayer);
 			verifyRebindedKey(context);
-			verifyDeleteReturnsAfterInventory(context, singleplayer);
+			verifyInventoryAndDelete(context, singleplayer);
 		}
 	}
 
@@ -581,31 +583,71 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		LOGGER.info("Atajo cambiado: la N deja de abrir el gestor y la J lo abre");
 	}
 
-	/** R31: al cerrar el inventario abierto desde el diálogo de borrar se vuelve a ese diálogo. */
-	private void verifyDeleteReturnsAfterInventory(ClientGameTestContext context,
-			TestSingleplayerContext singleplayer) {
+	/** Inventario: a distancia desde el gestor, cerca con clic derecho, y borrar suelta los objetos. */
+	private void verifyInventoryAndDelete(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
 		clearNpcs(singleplayer);
 		context.runOnClient(client -> client.gui.setScreen(null));
-		SavedPosition position = new SavedPosition(0.5, -60.0, 0.5, 0.0F, 0.0F, "minecraft:overworld");
+		// El NPC aparece a 2 bloques del jugador para que el modo cerca siga siendo válido
 		singleplayer.getServer().runOnServer(server -> {
+			ServerPlayer viewer = realPlayer(server);
+			SavedPosition position = new SavedPosition(viewer.getX() + 2.0, viewer.getY(), viewer.getZ(), 90.0F, 0.0F,
+					"minecraft:overworld");
 			NpcManager manager = NpcManager.get(server);
 			manager.create(new NpcDefinition("RealDos", position, waitSequence(6000), null));
-			manager.spawn("RealDos", null).player().getInventory().add(new ItemStack(Items.DIAMOND, 3));
+			NpcPlayer npc = manager.spawn("RealDos", null).player();
+			npc.getInventory().add(new ItemStack(Items.DIAMOND, 3));
+			npc.getInventory().setItem(12, new ItemStack(Items.BREAD, 16));
+			npc.getInventory().setItem(39, new ItemStack(Items.IRON_HELMET));
+			npc.getInventory().setItem(40, new ItemStack(Items.SHIELD));
 		});
 		context.waitTicks(5);
 		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
 		context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
 		context.waitTicks(5);
+		clickManagerButton(context, "npcplayers.screen.manager.inventory");
+		context.waitFor(client -> client.gui.screen() instanceof NpcInventoryScreen screen && screen.getMenu().isRemote(),
+				80);
+		context.waitTicks(3);
+		screenshot(context, "inventario-distancia");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(client -> client.gui.screen() == null, 40);
+
+		singleplayer.getServer().runOnServer(server -> NpcInventoryMenu.open(realPlayer(server),
+				NpcManager.get(server).online("RealDos"), false));
+		context.waitFor(client -> client.gui.screen() instanceof NpcInventoryScreen screen && !screen.getMenu().isRemote(),
+				80);
+		context.waitTicks(3);
+		screenshot(context, "inventario-cerca");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(client -> client.gui.screen() == null, 40);
+
+		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
+		context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
+		context.waitTicks(5);
 		clickManagerButton(context, "npcplayers.screen.manager.delete");
 		context.waitFor(client -> client.gui.screen() instanceof ConfirmDeleteScreen, 40);
-		clickManagerButton(context, "npcplayers.screen.delete.open_inventory");
-		context.waitFor(client -> client.gui.screen() instanceof AbstractContainerScreen<?>, 80);
-		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
-		context.waitFor(client -> client.gui.screen() instanceof ConfirmDeleteScreen, 80);
+		context.waitTicks(2);
+		screenshot(context, "borrar-con-objetos");
 		clickManagerButton(context, "npcplayers.screen.delete.confirm");
 		singleplayer.getServer().waitFor(server -> NpcManager.get(server).store().get("RealDos") == null, 80);
+		singleplayer.getServer().waitFor(server -> realPlayer(server).level().getEntitiesOfClass(ItemEntity.class,
+				realPlayer(server).getBoundingBox().inflate(8.0)).size() >= 4, 80);
 		context.runOnClient(client -> client.gui.setScreen(null));
-		LOGGER.info("Borrar: tras cerrar el inventario se vuelve al diálogo y el borrado funciona");
+		LOGGER.info("Inventario: se abre a distancia y cerca, y al borrar el NPC suelta sus objetos");
+	}
+
+	private static ServerPlayer realPlayer(net.minecraft.server.MinecraftServer server) {
+		for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+			if (!(player instanceof NpcPlayer)) {
+				return player;
+			}
+		}
+		throw new IllegalStateException("No hay jugador real");
+	}
+
+	private void screenshot(ClientGameTestContext context, String name) {
+		context.runOnClient(client -> client.gui.toastManager().clear());
+		context.takeScreenshot(TestScreenshotOptions.of(name).disableCounterPrefix().withDestinationDir(SCREENSHOT_DIR));
 	}
 
 	private static NpcRunState runnerState(net.minecraft.server.MinecraftServer server, String name) {
@@ -965,7 +1007,8 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		// Una captura por variante de cada acción, para comparar la colocación de campos
 		for (String[] variant : new String[][] { { "look", "target", "angle" }, { "look", "target", "turn" },
 				{ "look", "target", "block" }, { "look", "target", "entity" }, { "click", "frequency", "continuous" },
-				{ "click", "frequency", "interval" }, { "inventory", "op", "drop" }, { "pose", "op", "sneak" },
+				{ "click", "frequency", "interval" }, { "inventory", "op", "drop" }, { "inventory", "op", "move" }, { "inventory", "op", "hold" },
+				{ "pose", "op", "sneak" },
 				{ "chat", "kind", "message" }, { "wait", null, null } }) {
 			NpcAction variantAction = action(variant[0]);
 			JsonObject variantParams = variantAction.defaultParams().deepCopy();

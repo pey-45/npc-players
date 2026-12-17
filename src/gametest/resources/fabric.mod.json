@@ -12,7 +12,8 @@
 			"com.pey.npcplayers.gametest.NpcCommandGameTest",
 			"com.pey.npcplayers.gametest.NpcNetworkGameTest",
 			"com.pey.npcplayers.gametest.NpcActionVariantsGameTest",
-			"com.pey.npcplayers.gametest.NpcBehaviorGameTest"
+			"com.pey.npcplayers.gametest.NpcBehaviorGameTest",
+			"com.pey.npcplayers.gametest.NpcInventoryMenuGameTest"
 		],
 		"fabric-client-gametest": [
 			"com.pey.npcplayers.client.screen.NpcScreensClientGameTest"

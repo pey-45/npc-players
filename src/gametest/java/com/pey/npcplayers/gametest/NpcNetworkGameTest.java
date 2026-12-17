@@ -2,7 +2,6 @@ package com.pey.npcplayers.gametest;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.pey.npcplayers.menu.NpcInventoryContainer;
 import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcRunState;
@@ -180,27 +179,16 @@ public class NpcNetworkGameTest {
 		String name = "NetLive";
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(200), npc -> {
 			NpcManager manager = manager(helper);
-			NpcInventoryContainer container = new NpcInventoryContainer(npc);
 
-			container.setItem(0, new ItemStack(Items.DIRT, 5));
+			npc.getInventory().setItem(0, new ItemStack(Items.DIRT, 5));
 			helper.assertTrue(npc.getInventory().getItem(0).is(Items.DIRT),
-					"El hueco 0 del contenedor debe ir al inventario del NPC");
+					"El hueco 0 del inventario debe guardar la tierra");
 			helper.assertTrue(npc.getInventory().getItem(0).getCount() == 5,
 					"Debe conservarse la cantidad");
 
-			container.setItem(36, new ItemStack(Items.DIAMOND_BOOTS));
+			npc.getInventory().setItem(36, new ItemStack(Items.DIAMOND_BOOTS));
 			helper.assertTrue(npc.getInventory().getItem(36).is(Items.DIAMOND_BOOTS),
-					"El hueco 36 debe mapear a la armadura de los pies");
-
-			ItemStack before = npc.getInventory().getItem(41).copy();
-			container.setItem(41, new ItemStack(Items.STONE, 4));
-			helper.assertTrue(container.getItem(41).isEmpty(), "El hueco 41 debe estar bloqueado");
-			helper.assertTrue(ItemStack.matches(before, npc.getInventory().getItem(41)),
-					"El hueco bloqueado no debe tocar el inventario real");
-			for (int slot = NpcInventoryContainer.BLOCKED_START; slot < NpcInventoryContainer.SIZE; slot++) {
-				helper.assertFalse(container.canPlaceItem(slot, new ItemStack(Items.STONE)),
-						"El hueco " + slot + " no debe aceptar objetos");
-			}
+					"El hueco 36 debe ser la armadura de los pies");
 
 			JsonObject entry = findNpc(parse(ServerNetHandlers.npcListJson(manager, true)), name);
 			helper.assertTrue(entry != null, "La lista debe incluir el NPC conectado");
@@ -226,8 +214,8 @@ public class NpcNetworkGameTest {
 
 			manager.despawn(name);
 			helper.runAfterDelay(3, () -> {
-				helper.assertFalse(container.stillValid(npc),
-						"El contenedor debe invalidarse al desconectar el NPC");
+				helper.assertTrue(npc.hasDisconnected(),
+						"El NPC debe quedar desconectado al desaparecer");
 				helper.assertTrue(ServerNetHandlers.deleteNpc(manager, name).isEmpty(),
 						"Borrar el NPC desconectado debe funcionar");
 				helper.succeed();

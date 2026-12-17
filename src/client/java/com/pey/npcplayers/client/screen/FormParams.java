@@ -13,18 +13,27 @@ public final class FormParams {
 	private FormParams() {
 	}
 
-	public static boolean visible(ParamField field, Map<String, String> values) {
+	/** Visible si su selector tiene uno de los valores pedidos y ese selector también está visible. */
+	public static boolean visible(List<ParamField> fields, ParamField field, Map<String, String> values) {
 		if (field.showIfKey() == null) {
 			return true;
 		}
-		return field.showIfValues().contains(values.get(field.showIfKey()));
+		if (!field.showIfValues().contains(values.get(field.showIfKey()))) {
+			return false;
+		}
+		for (ParamField other : fields) {
+			if (other.key().equals(field.showIfKey())) {
+				return other != field && visible(fields, other, values);
+			}
+		}
+		return true;
 	}
 
 	/** Devuelve null si algún número visible no es válido. */
 	public static @Nullable JsonObject build(NpcAction action, Map<String, String> values) {
 		JsonObject result = action.defaultParams().deepCopy();
 		for (ParamField field : action.fields()) {
-			if (!visible(field, values)) {
+			if (!visible(action.fields(), field, values)) {
 				continue;
 			}
 			String raw = values.get(field.key());

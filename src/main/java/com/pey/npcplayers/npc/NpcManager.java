@@ -334,8 +334,11 @@ public final class NpcManager {
 			return "npcplayers.error.name_in_use";
 		}
 		UUID uuid = UUIDUtil.createOfflinePlayerUUID(definition.name());
-		boolean wasOnline = online(definition.name()) != null;
-		if (wasOnline) {
+		NpcPlayer npc = online(definition.name());
+		boolean wasOnline = npc != null;
+		if (npc != null) {
+			// Suelta todo su inventario (armadura y otra mano incluidas) a sus pies antes de desconectarlo.
+			npc.getInventory().dropAll();
 			despawn(definition.name());
 		}
 		this.store.remove(definition.name());

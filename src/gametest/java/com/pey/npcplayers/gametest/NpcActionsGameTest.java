@@ -127,6 +127,12 @@ public class NpcActionsGameTest {
 		JsonObject params = new JsonObject();
 		params.addProperty("op", op);
 		params.addProperty("slot", slot);
+		params.addProperty("fromZone", "hand");
+		params.addProperty("fromColumn", 1);
+		params.addProperty("toZone", "head");
+		params.addProperty("toColumn", 1);
+		params.addProperty("item", "minecraft:bread");
+		params.addProperty("stack", false);
 		return new Step(id("inventory"), params);
 	}
 

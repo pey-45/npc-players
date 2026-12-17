@@ -4,8 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.pey.npcplayers.menu.NpcChestMenu;
-import com.pey.npcplayers.menu.NpcInventoryContainer;
+import com.pey.npcplayers.menu.NpcInventoryMenu;
 import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcRunState;
@@ -27,12 +26,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -319,10 +316,7 @@ public final class ServerNetHandlers {
 		if (npc == null) {
 			return error("npcplayers.error.npc_offline");
 		}
-		NpcInventoryContainer container = new NpcInventoryContainer(npc);
-		player.openMenu(new SimpleMenuProvider(
-				(id, inventory, p) -> new NpcChestMenu(id, inventory, container),
-				Component.translatable("npcplayers.inventory.title", npc.getPlainTextName())));
+		NpcInventoryMenu.open(player, npc, true);
 		return List.of();
 	}
 

@@ -2,11 +2,13 @@ package com.pey.npcplayers.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pey.npcplayers.client.net.ClientNet;
-import com.pey.npcplayers.client.net.ClientNpcState;
+import com.pey.npcplayers.client.screen.NpcInventoryScreen;
+import com.pey.npcplayers.menu.NpcMenus;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.resources.Identifier;
 
 public class NpcPlayersClient implements ClientModInitializer {
@@ -15,6 +17,7 @@ public class NpcPlayersClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientNet.register();
+		MenuScreens.register(NpcMenus.INVENTORY, NpcInventoryScreen::new);
 		KeyMapping.Category category = KeyMapping.Category.register(
 				Identifier.fromNamespaceAndPath("npcplayers", "main"));
 		openManager = KeyMappingHelper.registerKeyMapping(new KeyMapping(
@@ -25,9 +28,6 @@ public class NpcPlayersClient implements ClientModInitializer {
 				open = true;
 			}
 			if (open && client.player != null && client.gui.screen() == null) {
-				ClientNet.openManager();
-			} else if (client.player != null && client.gui.screen() == null && ClientNpcState.requestDeleteReturn() != null) {
-				// Inventario abierto desde el diálogo de borrar: al cerrarlo se vuelve al gestor y al diálogo.
 				ClientNet.openManager();
 			}
 		});

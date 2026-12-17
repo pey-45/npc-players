@@ -161,10 +161,34 @@ public class NpcActionVariantsGameTest {
 		return new Step(id("click"), params);
 	}
 
-	private static Step inventoryStep(String op, int slot, boolean stack) {
+	private static Step swapHandsStep() {
 		JsonObject params = new JsonObject();
-		params.addProperty("op", op);
-		params.addProperty("slot", slot);
+		params.addProperty("op", "swap_hands");
+		return new Step(id("inventory"), params);
+	}
+
+	private static Step inventoryMoveStep(String fromZone, int fromColumn, String toZone, int toColumn) {
+		JsonObject params = new JsonObject();
+		params.addProperty("op", "move");
+		params.addProperty("fromZone", fromZone);
+		params.addProperty("fromColumn", fromColumn);
+		params.addProperty("toZone", toZone);
+		params.addProperty("toColumn", toColumn);
+		return new Step(id("inventory"), params);
+	}
+
+	private static Step inventoryHoldStep(String item) {
+		JsonObject params = new JsonObject();
+		params.addProperty("op", "hold");
+		params.addProperty("item", item);
+		return new Step(id("inventory"), params);
+	}
+
+	private static Step inventoryDropStep(String fromZone, int fromColumn, boolean stack) {
+		JsonObject params = new JsonObject();
+		params.addProperty("op", "drop");
+		params.addProperty("fromZone", fromZone);
+		params.addProperty("fromColumn", fromColumn);
 		params.addProperty("stack", stack);
 		return new Step(id("inventory"), params);
 	}
@@ -631,7 +655,7 @@ public class NpcActionVariantsGameTest {
 	public void swapHandsMovesItem(GameTestHelper helper) {
 		ground(helper);
 		String name = "VarSwap";
-		Sequence sequence = once(inventoryStep("swap_hands", 1, false));
+		Sequence sequence = once(swapHandsStep());
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			npc.getInventory().setSelectedSlot(0);
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 3));
@@ -655,7 +679,7 @@ public class NpcActionVariantsGameTest {
 		ground(helper);
 		String name = "VarDropOne";
 		BlockPos start = new BlockPos(2, 2, 4);
-		Sequence sequence = once(inventoryStep("drop", 1, false));
+		Sequence sequence = once(inventoryDropStep("hand", 1, false));
 		onFree(helper, name, start, 0.0F, sequence, npc -> {
 			npc.getInventory().setSelectedSlot(0);
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
@@ -678,7 +702,7 @@ public class NpcActionVariantsGameTest {
 		ground(helper);
 		String name = "VarDropAll";
 		BlockPos start = new BlockPos(2, 2, 4);
-		Sequence sequence = once(inventoryStep("drop", 1, true));
+		Sequence sequence = once(inventoryDropStep("hand", 1, true));
 		onFree(helper, name, start, 0.0F, sequence, npc -> {
 			npc.getInventory().setSelectedSlot(0);
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
@@ -697,13 +721,13 @@ public class NpcActionVariantsGameTest {
 	}
 
 	@GameTest(maxTicks = TIMEOUT)
-	public void equipHelmet(GameTestHelper helper) {
+	public void moveRowToHelmetEquips(GameTestHelper helper) {
 		ground(helper);
-		String name = "VarEquip";
-		Sequence sequence = once(inventoryStep("equip", 0, false));
+		String name = "VarMoveHelmet";
+		Sequence sequence = once(inventoryMoveStep("row1", 1, "head", 1));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			npc.getInventory().setSelectedSlot(0);
-			npc.getInventory().setItem(0, new ItemStack(Items.IRON_HELMET));
+			npc.getInventory().setItem(9, new ItemStack(Items.IRON_HELMET));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
 			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
@@ -711,27 +735,191 @@ public class NpcActionVariantsGameTest {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET),
 						"El casco debe estar en la cabeza, es " + npc.getItemBySlot(EquipmentSlot.HEAD));
+				helper.assertTrue(npc.getInventory().getItem(9).isEmpty(),
+						"La ranura de origen debe quedar vacía, tiene " + npc.getInventory().getItem(9));
 				NpcTestSlot.release(helper);
 			});
 		});
 	}
 
 	@GameTest(maxTicks = TIMEOUT)
-	public void equipNotEquippablePauses(GameTestHelper helper) {
+	public void moveHelmetToRowRemoves(GameTestHelper helper) {
 		ground(helper);
-		String name = "VarEquipBad";
-		Sequence sequence = once(inventoryStep("equip", 0, false));
+		String name = "VarMoveDown";
+		Sequence sequence = once(inventoryMoveStep("head", 1, "row2", 3));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			npc.getInventory().setSelectedSlot(0);
-			npc.getInventory().setItem(0, new ItemStack(Items.DIRT, 2));
+			npc.getInventory().setItem(39, new ItemStack(Items.IRON_HELMET));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.HEAD).isEmpty(),
+						"La cabeza debe quedar vacía, tiene " + npc.getItemBySlot(EquipmentSlot.HEAD));
+				helper.assertTrue(npc.getInventory().getItem(20).is(Items.IRON_HELMET),
+						"El casco debe estar en la fila 2 columna 3, hay " + npc.getInventory().getItem(20));
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void moveSwordToHelmetRejects(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarMoveReject";
+		Sequence sequence = once(inventoryMoveStep("row1", 1, "head", 1));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(9, new ItemStack(Items.IRON_SWORD));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
 			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(20, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
-				helper.assertTrue("npcplayers.error.run.not_equippable".equals(runner.error()),
-						"El error debe ser run.not_equippable, es " + runner.error());
+				helper.assertTrue("npcplayers.error.run.slot_rejects".equals(runner.error()),
+						"El error debe ser run.slot_rejects, es " + runner.error());
+				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.HEAD).isEmpty(),
+						"La cabeza debe quedar vacía");
+				helper.assertTrue(npc.getInventory().getItem(9).is(Items.IRON_SWORD),
+						"La espada debe seguir en su ranura");
 				finish(helper, name);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void moveShieldToOffhand(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarMoveShield";
+		Sequence sequence = once(inventoryMoveStep("row1", 2, "offhand", 1));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(10, new ItemStack(Items.SHIELD));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
+						"El escudo debe estar en la otra mano, hay " + npc.getItemBySlot(EquipmentSlot.OFFHAND));
+				helper.assertTrue(npc.getInventory().getItem(10).isEmpty(),
+						"La ranura de origen debe quedar vacía, tiene " + npc.getInventory().getItem(10));
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void moveEmptySlotPauses(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarMoveEmpty";
+		Sequence sequence = once(inventoryMoveStep("row1", 1, "head", 1));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.runAfterDelay(20, () -> {
+				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
+				helper.assertTrue("npcplayers.error.run.slot_empty".equals(runner.error()),
+						"El error debe ser run.slot_empty, es " + runner.error());
+				finish(helper, name);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void holdFromHotbarSelects(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarHoldHotbar";
+		Sequence sequence = once(inventoryHoldStep("bread"));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 2));
+			npc.getInventory().setItem(4, new ItemStack(Items.BREAD, 2));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(npc.getInventory().getSelectedSlot() == 4,
+						"Debe seleccionar la ranura 4, es " + npc.getInventory().getSelectedSlot());
+				helper.assertTrue(npc.getInventory().getItem(0).is(Items.STONE),
+						"La ranura 0 no debe cambiar");
+				helper.assertTrue(npc.getInventory().getItem(4).is(Items.BREAD),
+						"La ranura 4 debe seguir teniendo pan");
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void holdFromRowSwapsWithSelected(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarHoldRow";
+		Sequence sequence = once(inventoryHoldStep("minecraft:bread"));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 2));
+			npc.getInventory().setItem(10, new ItemStack(Items.BREAD, 3));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(npc.getInventory().getSelectedSlot() == 0,
+						"Debe seguir seleccionada la ranura 0");
+				helper.assertTrue(npc.getInventory().getSelectedItem().is(Items.BREAD)
+								&& npc.getInventory().getSelectedItem().getCount() == 3,
+						"La mano debe tener el pan, tiene " + npc.getInventory().getSelectedItem());
+				helper.assertTrue(npc.getInventory().getItem(10).is(Items.STONE)
+								&& npc.getInventory().getItem(10).getCount() == 2,
+						"La fila debe recibir la piedra, tiene " + npc.getInventory().getItem(10));
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void holdMissingItemPauses(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarHoldMissing";
+		Sequence sequence = once(inventoryHoldStep("minecraft:diamond"));
+		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 2));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.runAfterDelay(20, () -> {
+				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
+				helper.assertTrue("npcplayers.error.run.item_not_found".equals(runner.error()),
+						"El error debe ser run.item_not_found, es " + runner.error());
+				finish(helper, name);
+			});
+		});
+	}
+
+	@GameTest(maxTicks = TIMEOUT)
+	public void dropFromRowLeavesItem(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarDropRow";
+		BlockPos start = new BlockPos(2, 2, 4);
+		Sequence sequence = once(inventoryDropStep("row1", 1, false));
+		onFree(helper, name, start, 0.0F, sequence, npc -> {
+			npc.getInventory().setSelectedSlot(0);
+			npc.getInventory().setItem(9, new ItemStack(Items.STONE, 1));
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(npc.getInventory().getItem(9).isEmpty(),
+						"La ranura de origen debe quedar vacía, tiene " + npc.getInventory().getItem(9));
+				helper.assertTrue(itemCount(helper, start, Items.STONE) == 1,
+						"Debe soltarse 1 piedra, hay " + itemCount(helper, start, Items.STONE));
+				NpcTestSlot.release(helper);
 			});
 		});
 	}

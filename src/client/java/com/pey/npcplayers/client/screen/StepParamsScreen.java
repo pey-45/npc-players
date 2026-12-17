@@ -192,7 +192,7 @@ public final class StepParamsScreen extends NpcScreen {
 			if (widget == null) {
 				continue;
 			}
-			widget.visible = FormParams.visible(field, values);
+			widget.visible = FormParams.visible(this.action.fields(), field, values);
 			if (widget.visible) {
 				visible.add(field);
 			}
@@ -239,12 +239,13 @@ public final class StepParamsScreen extends NpcScreen {
 				i++;
 				fullRow = true;
 			} else {
-				// Dos columnas, solo entre campos que dependen del mismo selector
+				// Dos columnas: campos del mismo selector, o un selector con el campo que depende de él (zona y columna)
 				row.add(field);
 				i++;
 				ParamField next = i < ordered.size() ? ordered.get(i) : null;
 				if (next != null && !this.isFullRow(next) && !this.hasKeys(ordered, i, "x", "y", "z")
-						&& Objects.equals(field.showIfKey(), next.showIfKey())) {
+						&& (field.key().equals(next.showIfKey())
+								|| Objects.equals(field.showIfKey(), next.showIfKey()) && !this.hasDependents(field))) {
 					row.add(next);
 					i++;
 				}
@@ -312,6 +313,16 @@ public final class StepParamsScreen extends NpcScreen {
 				|| field.type() == ParamField.Type.ENUM && field.showIfKey() == null;
 	}
 
+	/** Un selector con campos que dependen de él no se junta con otros: su fila es suya y de esos campos. */
+	private boolean hasDependents(ParamField field) {
+		for (ParamField other : this.action.fields()) {
+			if (field.key().equals(other.showIfKey())) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private boolean hasLabelAbove(ParamField field) {
 		return field.type() != ParamField.Type.ENUM && field.type() != ParamField.Type.BOOL;
 	}
@@ -338,7 +349,9 @@ public final class StepParamsScreen extends NpcScreen {
 		if (x == null || y == null || z == null) {
 			return false;
 		}
-		return FormParams.visible(x, values) && FormParams.visible(y, values) && FormParams.visible(z, values);
+		List<ParamField> all = this.action.fields();
+		return FormParams.visible(all, x, values) && FormParams.visible(all, y, values)
+				&& FormParams.visible(all, z, values);
 	}
 
 	private void updatePreview() {
@@ -380,7 +393,7 @@ public final class StepParamsScreen extends NpcScreen {
 		Map<String, String> values = this.collectValues();
 		boolean invalid = false;
 		for (ParamField field : this.fields.values()) {
-			if (!FormParams.visible(field, values)) {
+			if (!FormParams.visible(this.action.fields(), field, values)) {
 				continue;
 			}
 			if (!FormParams.isValid(field, values.get(field.key()))) {

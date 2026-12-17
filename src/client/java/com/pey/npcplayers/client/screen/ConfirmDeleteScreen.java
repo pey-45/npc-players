@@ -15,10 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 
 /** Confirmación de borrado de un NPC. */
 public final class ConfirmDeleteScreen extends NpcScreen {
-	private static final int INVENTORY_BUTTON_WIDTH = 96;
-
 	private final NpcSummary summary;
-	private boolean openingInventory;
 	private int colX;
 	private int colWidth;
 	private int titleY;
@@ -27,8 +24,6 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	private int runningHeight;
 	private int inventoryY;
 	private int inventoryHeight;
-	private int inventoryButtonX;
-	private int inventoryButtonY;
 	private int errorY;
 	private int footerY;
 	private Component messageFirst = Component.empty();
@@ -50,8 +45,8 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 				this.linesHeight(this.runningWarning(), this.colWidth - 12, 4) + 8) : 0;
 		this.inventoryHeight = 0;
 		if (this.summary.occupiedSlots() > 0) {
-			int textWidth = Math.max(1, this.colWidth - 100);
-			this.inventoryHeight = Math.max(26, this.linesHeight(this.inventoryWarning(), textWidth, 4) + 6);
+			this.inventoryHeight = Math.max(20,
+					this.linesHeight(this.inventoryWarning(), this.colWidth - 12, 4) + 8);
 		}
 
 		int contentHeight = 9 + 3 + messageHeight
@@ -71,20 +66,12 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 		if (this.inventoryHeight > 0) {
 			y += this.runningHeight > 0 ? 4 : 8;
 			this.inventoryY = y;
-			this.inventoryButtonX = this.colX + this.colWidth - 3 - INVENTORY_BUTTON_WIDTH;
-			this.inventoryButtonY = this.inventoryY + (this.inventoryHeight - 20) / 2;
 			y += this.inventoryHeight;
 		}
 		this.errorY = y + 4;
 		y = this.errorY + 18;
 		this.footerY = y + 10;
 
-		if (this.inventoryHeight > 0 && this.summary.online()) {
-			this.addRenderableWidget(Button.builder(
-					Component.translatable("npcplayers.screen.delete.open_inventory"), button -> this.openInventory())
-					.bounds(this.inventoryButtonX, this.inventoryButtonY, INVENTORY_BUTTON_WIDTH, 20)
-					.build());
-		}
 		int buttonWidth = UiLayout.buttonWidth(this.colWidth, 2, 10);
 		this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.delete.confirm").withStyle(ChatFormatting.RED),
@@ -121,39 +108,23 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	}
 
 	private Component inventoryWarning() {
+		String state = this.summary.online() ? "online" : "offline";
 		return Component.literal("⚠ ").append(Component.translatable(
-				"npcplayers.screen.delete.inventory." + (this.summary.occupiedSlots() == 1 ? "one" : "many"),
+				"npcplayers.screen.delete.inventory." + state + "."
+						+ (this.summary.occupiedSlots() == 1 ? "one" : "many"),
 				this.summary.occupiedSlots()));
 	}
 
 	private void delete() {
 		this.clearErrors();
-		this.openingInventory = false;
 		this.trackRequest(ClientNet.deleteNpc(this.summary.name()));
-	}
-
-	private void openInventory() {
-		this.clearErrors();
-		this.openingInventory = true;
-		ClientNpcState.returnToDeleteAfterInventory(this.summary.name());
-		ClientNet.closeManager();
-		this.trackRequest(ClientNet.openInventory(this.summary.name()));
 	}
 
 	@Override
 	protected void refresh() {
 		ClientNpcState.ResultView result = this.pollResult();
 		if (result != null) {
-			boolean inventory = this.openingInventory;
-			this.openingInventory = false;
-			if (inventory && !result.ok()) {
-				ClientNpcState.returnToDeleteAfterInventory(null);
-			}
-			this.handleResult(result, () -> {
-				if (!inventory) {
-					this.goBack();
-				}
-			});
+			this.handleResult(result, this::goBack);
 		}
 	}
 
@@ -178,8 +149,8 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 					Math.max(1, this.colWidth - 12), UiColors.WARN_TEXT, 4);
 		}
 		if (this.inventoryHeight > 0) {
-			UiDraw.wrapped(graphics, this.font, this.inventoryWarning(), this.colX + 6, this.inventoryY + 3,
-					Math.max(1, this.colWidth - 100), UiColors.WARN_TEXT, 4);
+			UiDraw.wrapped(graphics, this.font, this.inventoryWarning(), this.colX + 6, this.inventoryY + 4,
+					Math.max(1, this.colWidth - 12), UiColors.WARN_TEXT, 4);
 		}
 		if (this.generalError != null) {
 			this.drawCentered(graphics, this.generalError, this.errorY, NpcScreenText.COLOR_ERROR, 2);

@@ -12,7 +12,7 @@ import net.minecraft.world.scores.TeamColor;
 
 /** Equipo del marcador que pinta el prefijo y el nombre de los NPC. */
 public final class NpcTeam {
-	private static final String TEAM_NAME = "npcplayers";
+	public static final String TEAM_NAME = "npcplayers";
 
 	private final MinecraftServer server;
 

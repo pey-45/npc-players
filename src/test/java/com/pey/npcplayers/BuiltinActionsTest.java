@@ -156,30 +156,120 @@ class BuiltinActionsTest {
 		assertEquals("npcplayers.step.inventory.select_slot", describeKey(action, action.defaultParams()));
 		assertEquals("npcplayers.step.inventory.swap_hands",
 				describeKey(action, with(action.defaultParams(), "op", "swap_hands")));
-		assertEquals("npcplayers.step.inventory.drop",
-				describeKey(action, with(action.defaultParams(), "op", "drop")));
-		assertEquals("npcplayers.step.inventory.equip",
-				describeKey(action, with(action.defaultParams(), "op", "equip")));
 
-		assertEquals("npcplayers.error.inventory.op",
-				action.validate(with(action.defaultParams(), "op", "throw")));
-		assertEquals("npcplayers.error.inventory.slot",
-				action.validate(with(action.defaultParams(), "slot", 10)));
+		JsonObject move = action.defaultParams();
+		move.addProperty("op", "move");
+		move.addProperty("fromZone", "row2");
+		move.addProperty("fromColumn", 4);
+		move.addProperty("toZone", "head");
+		assertNull(action.validate(move));
+		assertEquals("npcplayers.step.inventory.move", describeKey(action, move));
 
-		JsonObject equip36 = action.defaultParams();
-		equip36.addProperty("op", "equip");
-		equip36.addProperty("slot", 36);
-		assertEquals("npcplayers.error.inventory.slot", action.validate(equip36));
-
-		JsonObject equip35 = action.defaultParams();
-		equip35.addProperty("op", "equip");
-		equip35.addProperty("slot", 35);
-		assertNull(action.validate(equip35));
+		// Un id con sintaxis inválida no toca el registro de objetos, válido también en pruebas unitarias.
+		JsonObject badHold = action.defaultParams();
+		badHold.addProperty("op", "hold");
+		badHold.addProperty("item", "no es un id");
+		assertEquals("npcplayers.error.inventory.item", action.validate(badHold));
+		assertEquals("npcplayers.step.inventory.hold", describeKey(action, badHold));
 
 		JsonObject drop = action.defaultParams();
 		drop.addProperty("op", "drop");
-		drop.addProperty("slot", 999);
 		assertNull(action.validate(drop));
+		assertEquals("npcplayers.step.inventory.drop", describeKey(action, drop));
+		JsonObject dropStack = action.defaultParams();
+		dropStack.addProperty("op", "drop");
+		dropStack.addProperty("fromZone", "row1");
+		dropStack.addProperty("fromColumn", 2);
+		dropStack.addProperty("stack", true);
+		assertNull(action.validate(dropStack));
+		assertEquals("npcplayers.step.inventory.drop_stack", describeKey(action, dropStack));
+
+		assertEquals("npcplayers.error.inventory.op",
+				action.validate(with(action.defaultParams(), "op", "throw")));
+		assertEquals("npcplayers.error.inventory.op",
+				action.validate(with(action.defaultParams(), "op", "equip")));
+		assertEquals("npcplayers.error.inventory.slot",
+				action.validate(with(action.defaultParams(), "slot", 10)));
+
+		JsonObject badFromZone = action.defaultParams();
+		badFromZone.addProperty("op", "move");
+		badFromZone.addProperty("fromZone", "tail");
+		assertEquals("npcplayers.error.inventory.slot", action.validate(badFromZone));
+
+		JsonObject badFromColumn = action.defaultParams();
+		badFromColumn.addProperty("op", "move");
+		badFromColumn.addProperty("fromZone", "row1");
+		badFromColumn.addProperty("fromColumn", 10);
+		assertEquals("npcplayers.error.inventory.slot", action.validate(badFromColumn));
+
+		JsonObject badToZone = action.defaultParams();
+		badToZone.addProperty("op", "move");
+		badToZone.addProperty("toZone", "tail");
+		assertEquals("npcplayers.error.inventory.slot", action.validate(badToZone));
+
+		JsonObject badToColumn = action.defaultParams();
+		badToColumn.addProperty("op", "move");
+		badToColumn.addProperty("toZone", "hotbar");
+		badToColumn.addProperty("toColumn", 0);
+		assertEquals("npcplayers.error.inventory.slot", action.validate(badToColumn));
+
+		JsonObject sameZone = action.defaultParams();
+		sameZone.addProperty("op", "move");
+		sameZone.addProperty("fromZone", "head");
+		sameZone.addProperty("toZone", "head");
+		assertEquals("npcplayers.error.inventory.same_slot", action.validate(sameZone));
+
+		JsonObject sameColumn = action.defaultParams();
+		sameColumn.addProperty("op", "move");
+		sameColumn.addProperty("fromZone", "row1");
+		sameColumn.addProperty("fromColumn", 3);
+		sameColumn.addProperty("toZone", "row1");
+		sameColumn.addProperty("toColumn", 3);
+		assertEquals("npcplayers.error.inventory.same_slot", action.validate(sameColumn));
+
+		JsonObject otherColumn = action.defaultParams();
+		otherColumn.addProperty("op", "move");
+		otherColumn.addProperty("fromZone", "row1");
+		otherColumn.addProperty("fromColumn", 1);
+		otherColumn.addProperty("toZone", "row1");
+		otherColumn.addProperty("toColumn", 2);
+		assertNull(action.validate(otherColumn));
+
+		assertNull(action.validate(with(action.defaultParams(), "op", "move")));
+
+		JsonObject dropBadZone = action.defaultParams();
+		dropBadZone.addProperty("op", "drop");
+		dropBadZone.addProperty("fromZone", "tail");
+		assertEquals("npcplayers.error.inventory.slot", action.validate(dropBadZone));
+
+		JsonObject dropHandIgnoresColumn = action.defaultParams();
+		dropHandIgnoresColumn.addProperty("op", "drop");
+		dropHandIgnoresColumn.addProperty("fromColumn", 999);
+		assertNull(action.validate(dropHandIgnoresColumn));
+
+		JsonObject dropRowBadColumn = action.defaultParams();
+		dropRowBadColumn.addProperty("op", "drop");
+		dropRowBadColumn.addProperty("fromZone", "row1");
+		dropRowBadColumn.addProperty("fromColumn", 0);
+		assertEquals("npcplayers.error.inventory.slot", action.validate(dropRowBadColumn));
+	}
+
+	@Test
+	void inventoryFieldsExposeNewOptions() {
+		InventoryAction action = new InventoryAction();
+		List<ParamField> fields = action.fields();
+		assertEquals(List.of("op", "slot", "fromZone", "fromColumn", "toZone", "toColumn", "item", "stack"),
+				fields.stream().map(ParamField::key).toList());
+
+		assertEquals(List.of("select_slot", "swap_hands", "move", "hold", "drop"), fields.get(0).options());
+
+		ParamField fromColumn = fields.get(3);
+		assertEquals("fromZone", fromColumn.showIfKey());
+		assertEquals(List.of("hotbar", "row1", "row2", "row3"), fromColumn.showIfValues());
+
+		ParamField stack = fields.get(7);
+		assertEquals("op", stack.showIfKey());
+		assertEquals(List.of("drop"), stack.showIfValues());
 	}
 
 	@Test
