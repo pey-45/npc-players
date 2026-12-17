@@ -306,7 +306,6 @@
   "npcplayers.screen.edit.sequence_label": "Sequence",
   "npcplayers.screen.edit.no_steps": "No steps yet",
   "npcplayers.screen.edit.edit_sequence": "Edit sequence →",
-  "npcplayers.screen.edit.note": "Spawns in survival; no damage or hunger.",
   "npcplayers.dimension.overworld": "Overworld (minecraft:overworld)",
   "npcplayers.dimension.the_nether": "Nether (minecraft:the_nether)",
   "npcplayers.dimension.the_end": "End (minecraft:the_end)",

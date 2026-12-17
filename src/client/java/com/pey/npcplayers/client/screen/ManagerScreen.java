@@ -52,7 +52,7 @@ public final class ManagerScreen extends NpcScreen {
 	private int kv2Y;
 	private int actions1Y;
 	private int actions2Y;
-	private int deleteY;
+	private int actions3Y;
 	private int spawnY;
 	private int spawnWidth;
 	private int emptyCenterX;
@@ -121,10 +121,28 @@ public final class ManagerScreen extends NpcScreen {
 		this.detailX = area.x() + this.listWidth + COLUMN_GAP;
 		this.detailWidth = area.width() - this.listWidth - COLUMN_GAP;
 
-		// Botones bajo la lista; el panel translúcido ocupa el hueco superior.
-		int leftButtonY = this.bottom - 20;
-		int panelBottom = leftButtonY - 4;
-		this.panelHeight = Math.max(40, panelBottom - this.top);
+		// Rejilla: lista a la izquierda y detalle en dos medias columnas iguales, pegado arriba.
+		// La fila inferior reparte Nuevo|Importar y Configuración|Cerrar.
+		int footerY = UiLayout.footerY(this.height);
+		boolean compact = this.top + 184 > this.bottom - 6;
+		int[] rows = compact
+				? new int[] {24, 34, 45, 52, 76, 80, 90, 102, 124, 146}
+				: new int[] {26, 37, 50, 59, 85, 90, 101, 116, 140, 164};
+		this.titleY = this.top + 6;
+		this.spawnY = this.top;
+		this.statusY = this.top + rows[0];
+		this.loopY = this.top + rows[1];
+		this.progressY = this.top + rows[2];
+		this.runY = this.top + rows[3];
+		this.separatorY = this.top + rows[4];
+		this.kv1Y = this.top + rows[5];
+		this.kv2Y = this.top + rows[6];
+		this.actions1Y = this.top + rows[7];
+		this.actions2Y = this.top + rows[8];
+		this.actions3Y = this.top + rows[9];
+		// La lista llega hasta la fila inferior, para que Nuevo|Importar cuelguen de ella a cualquier altura
+		this.panelHeight = footerY - GAP - this.top;
+
 		int listX = area.x();
 		int listY = this.top + 4;
 		int listHeight = Math.max(20, this.panelHeight - 8);
@@ -132,89 +150,44 @@ public final class ManagerScreen extends NpcScreen {
 		this.listWidget.updateSizeAndPosition(this.listWidth, listHeight, listX, listY);
 		this.addRenderableWidget(this.listWidget);
 
-		boolean compact = area.height() < 196;
-		this.spawnWidth = 75;
-		this.spawnY = this.top;
-		this.titleY = this.top;
-		if (compact) {
-			this.statusY = this.top + 21;
-			this.loopY = this.top + 31;
-			this.progressY = this.top + 44;
-			this.runY = this.top + 50;
-			this.separatorY = this.top + 74;
-			this.kv1Y = this.top + 78;
-			this.kv2Y = this.top + 89;
-			this.actions1Y = this.top + 102;
-			this.actions2Y = this.top + 125;
-			this.deleteY = this.top + 148;
-		} else {
-			this.statusY = this.top + 25;
-			this.loopY = this.top + 36;
-			this.progressY = this.top + 50;
-			this.runY = this.top + 59;
-			this.separatorY = this.top + 85;
-			this.kv1Y = this.top + 90;
-			this.kv2Y = this.top + 101;
-			this.actions1Y = this.top + 116;
-			this.actions2Y = this.top + 141;
-			this.deleteY = this.top + 166;
-		}
-
-		int spawnX = this.detailX + this.detailWidth - this.spawnWidth;
+		int half = UiLayout.buttonWidth(this.detailWidth, 2, GAP);
+		this.spawnWidth = half;
+		int rightX = this.detailX + half + GAP;
 		this.spawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.spawn"), button -> this.spawnSelected())
-				.bounds(spawnX, this.spawnY, this.spawnWidth, 20)
+				.bounds(rightX, this.spawnY, half, 20)
 				.build());
 		this.despawnButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.manager.despawn"), button -> this.despawnSelected())
-				.bounds(spawnX, this.spawnY, this.spawnWidth, 20)
+				.bounds(rightX, this.spawnY, half, 20)
 				.build());
 
-		int runWidth = UiLayout.buttonWidth(this.detailWidth, 2, GAP);
-		this.runButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.start"), button -> this.runAction())
-				.bounds(this.detailX, this.runY, runWidth, 20)
-				.build());
-		this.cancelButton = this.addRenderableWidget(Button.builder(cancelLabel(), button -> this.control("cancel"))
-				.bounds(this.detailX + runWidth + GAP, this.runY, runWidth, 20)
-				.build());
-
-		int row1Width = UiLayout.buttonWidth(this.detailWidth, 2, GAP);
-		this.editButton = this.npcButton(this.detailX, this.actions1Y, row1Width, 0,
-				"npcplayers.screen.manager.edit", this::editSelected);
-		this.sequenceButton = this.npcButton(this.detailX, this.actions1Y, row1Width, 1,
-				"npcplayers.screen.manager.sequence", this::sequenceSelected);
-		// Si tres botones por fila no caben (ventana estrecha), Exportar pasa a la fila de Borrar
-		int row2Width = UiLayout.buttonWidth(this.detailWidth, 3, GAP);
-		boolean narrow = row2Width < 64;
-		if (narrow) {
-			row2Width = row1Width;
-		}
-		this.inventoryButton = this.npcButton(this.detailX, this.actions2Y, row2Width, 0,
-				"npcplayers.screen.manager.inventory", this::inventorySelected);
-		this.duplicateButton = this.npcButton(this.detailX, this.actions2Y, row2Width, 1,
-				"npcplayers.screen.manager.duplicate", this::duplicateSelected);
-		this.exportButton = narrow
-				? this.npcButton(this.detailX, this.deleteY, row1Width, 0, "npcplayers.screen.manager.export", this::exportSelected)
-				: this.npcButton(this.detailX, this.actions2Y, row2Width, 2, "npcplayers.screen.manager.export", this::exportSelected);
-		int deleteWidth = narrow ? row1Width : Math.min(144, Math.max(90, this.detailWidth * 65 / 100));
-		this.deleteButton = this.addRenderableWidget(Button.builder(
-				Component.translatable("npcplayers.screen.manager.delete").append("…")
-						.withStyle(ChatFormatting.RED),
-				button -> this.deleteSelected())
-				.bounds(this.detailX + this.detailWidth - deleteWidth, this.deleteY, deleteWidth, 20)
-				.build());
+		this.runButton = this.npcButton(this.detailX, this.runY, half, 0, startLabel(), this::runAction);
+		this.cancelButton = this.npcButton(this.detailX, this.runY, half, 1, cancelLabel(), () -> this.control("cancel"));
+		this.editButton = this.npcButton(this.detailX, this.actions1Y, half, 0,
+				Component.translatable("npcplayers.screen.manager.edit"), this::editSelected);
+		this.sequenceButton = this.npcButton(this.detailX, this.actions1Y, half, 1,
+				Component.translatable("npcplayers.screen.manager.sequence"), this::sequenceSelected);
+		this.inventoryButton = this.npcButton(this.detailX, this.actions2Y, half, 0,
+				Component.translatable("npcplayers.screen.manager.inventory"), this::inventorySelected);
+		this.duplicateButton = this.npcButton(this.detailX, this.actions2Y, half, 1,
+				Component.translatable("npcplayers.screen.manager.duplicate"), this::duplicateSelected);
+		this.exportButton = this.npcButton(this.detailX, this.actions3Y, half, 0,
+				Component.translatable("npcplayers.screen.manager.export"), this::exportSelected);
+		this.deleteButton = this.npcButton(this.detailX, this.actions3Y, half, 1,
+				Component.translatable("npcplayers.screen.manager.delete").append("…").withStyle(ChatFormatting.RED),
+				this::deleteSelected);
 
 		int leftWidth = UiLayout.buttonWidth(this.listWidth, 2, GAP);
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.new"),
 				button -> this.minecraft.gui.setScreen(new NpcEditScreen(this, null)))
-				.bounds(area.x(), leftButtonY, leftWidth, 20)
+				.bounds(area.x(), footerY, leftWidth, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.import"),
 				button -> this.minecraft.gui.setScreen(new ImportScreen(this)))
-				.bounds(area.x() + leftWidth + GAP, leftButtonY, leftWidth, 20)
+				.bounds(area.x() + leftWidth + GAP, footerY, leftWidth, 20)
 				.build());
-		this.addFooter(area);
+		this.addFooterButtons(this.detailX, half, footerY);
 
 		this.refreshList(data);
 		this.updateButtons(data);
@@ -251,24 +224,26 @@ public final class ManagerScreen extends NpcScreen {
 		}
 	}
 
-	private Button npcButton(int x, int y, int width, int column, String key, Runnable action) {
-		return this.addRenderableWidget(Button.builder(Component.translatable(key), button -> action.run())
+	private Button npcButton(int x, int y, int width, int column, Component label, Runnable action) {
+		return this.addRenderableWidget(Button.builder(label, button -> action.run())
 				.bounds(x + column * (width + GAP), y, width, 20)
 				.build());
 	}
 
 	private void addFooter(UiLayout.Area area) {
-		int footerY = UiLayout.footerY(this.height);
 		int width = Math.min(120, Math.max(96, (area.width() - 8) / 4));
 		int total = width * 2 + 8;
-		int x = area.x() + (area.width() - total) / 2;
+		this.addFooterButtons(area.x() + (area.width() - total) / 2, width, UiLayout.footerY(this.height));
+	}
+
+	private void addFooterButtons(int x, int width, int footerY) {
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.manager.config"),
 				button -> this.minecraft.gui.setScreen(new ConfigScreen(this)))
 				.bounds(x, footerY, width, 20)
 				.build());
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.onClose())
-				.bounds(x + width + 8, footerY, width, 20)
+				.bounds(x + width + GAP, footerY, width, 20)
 				.build());
 	}
 
@@ -678,15 +653,18 @@ public final class ManagerScreen extends NpcScreen {
 				this.font.width(status) > this.detailWidth ? UiDraw.ellipsize(this.font, status, this.detailWidth)
 						: status,
 				this.detailX, this.statusY, stateColor);
+		// La segunda línea y la barra siempre ocupan su sitio, para que nada salte al cambiar de estado.
+		Component loop;
 		if (running || paused) {
-			Component repeat = repeatText(summary.repeat(), summary.times());
-			Component loop = Component.translatable("npcplayers.screen.manager.detail.loop", summary.loop() + 1,
-					repeat);
-			graphics.text(this.font, UiDraw.ellipsize(this.font, loop, this.detailWidth), this.detailX, this.loopY,
-					UiColors.TEXT_SECONDARY);
+			loop = Component.translatable("npcplayers.screen.manager.detail.loop", summary.loop() + 1,
+					repeatText(summary.repeat(), summary.times()));
+		} else {
+			loop = Component.translatable(online ? "npcplayers.state.online.sub" : "npcplayers.state.offline.sub");
 		}
-		if ((running || paused) && summary.stepCount() > 0) {
-			this.drawProgress(graphics, summary, this.detailX, this.progressY, this.detailWidth);
+		graphics.text(this.font, UiDraw.ellipsize(this.font, loop, this.detailWidth), this.detailX, this.loopY,
+				UiColors.TEXT_SECONDARY);
+		if (summary.stepCount() > 0) {
+			this.drawProgress(graphics, summary, this.detailX, this.progressY, this.detailWidth, running || paused);
 		}
 
 		UiDraw.separator(graphics, this.detailX, this.separatorY, this.detailWidth);
@@ -711,17 +689,13 @@ public final class ManagerScreen extends NpcScreen {
 	private void drawDetailTitle(GuiGraphicsExtractor graphics, Component prefixPart, Component namePart, int x,
 			int y, int maxWidth) {
 		Component full = Component.empty().append(prefixPart).append(namePart);
-		// En columnas anchas siempre va grande (recortando con «…»); en las muy estrechas cabe a tamaño normal.
-		float scale = this.font.width(full) * 1.5F <= maxWidth || maxWidth >= 110 ? 1.5F : 1.0F;
-		Component line = UiDraw.twoPartLine(this.font, prefixPart, namePart, Math.max(1, (int) (maxWidth / scale)));
-		graphics.pose().pushMatrix();
-		graphics.pose().translate(x, y);
-		graphics.pose().scale(scale, scale);
-		graphics.text(this.font, line, 0, 0, UiColors.TEXT);
-		graphics.pose().popMatrix();
+		Component line = this.font.width(full) <= maxWidth ? full
+				: UiDraw.twoPartLine(this.font, prefixPart, namePart, maxWidth);
+		graphics.text(this.font, line, x, y, UiColors.TEXT);
 	}
 
-	private void drawProgress(GuiGraphicsExtractor graphics, NpcSummary summary, int x, int y, int width) {
+	private void drawProgress(GuiGraphicsExtractor graphics, NpcSummary summary, int x, int y, int width,
+			boolean active) {
 		int segments = summary.stepCount();
 		int current = Math.max(0, Math.min(segments - 1, summary.stepIndex()));
 		int gap = segments * 3 <= width ? 2 : 0;
@@ -731,7 +705,7 @@ public final class ManagerScreen extends NpcScreen {
 			if (x1 <= x0) {
 				x1 = x0 + 1;
 			}
-			int color = i < current ? UiColors.RUNNING : i == current ? PROGRESS_CURRENT : PROGRESS_REST;
+			int color = !active ? PROGRESS_REST : i < current ? UiColors.RUNNING : i == current ? PROGRESS_CURRENT : PROGRESS_REST;
 			graphics.fill(x0, y, x1, y + 4, color);
 		}
 	}

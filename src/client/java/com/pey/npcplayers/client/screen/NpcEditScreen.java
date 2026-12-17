@@ -63,8 +63,6 @@ public final class NpcEditScreen extends NpcScreen {
 	private int dimensionY;
 	private int separatorY;
 	private int sequenceY;
-	private int noteY;
-	private int noteHeight;
 	private int mouseX;
 	private int mouseY;
 
@@ -163,9 +161,6 @@ public final class NpcEditScreen extends NpcScreen {
 		this.dimensionY = this.coordinateErrorY + 11 + 1;
 		this.separatorY = this.dimensionY + FIELD_HEIGHT + 8;
 		this.sequenceY = this.separatorY + 1 + 6;
-		this.noteY = this.sequenceY + FIELD_HEIGHT + 7;
-		this.noteHeight = UiDraw.wrappedHeight(this.font,
-				Component.translatable("npcplayers.screen.edit.note"), this.innerWidth);
 	}
 
 	/** Ancho de cada una de las cinco columnas de posición. */
@@ -635,8 +630,6 @@ public final class NpcEditScreen extends NpcScreen {
 
 		UiDraw.separator(graphics, this.innerX, this.separatorY, this.innerWidth);
 		this.drawSequenceRow(graphics);
-		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.edit.note"), this.innerX,
-				this.noteY, this.innerWidth, UiColors.TEXT_SECONDARY);
 	}
 
 	private String prefixFromState() {

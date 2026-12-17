@@ -311,7 +311,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		LOGGER.info("Gestor: el nombre usa el ancho restante de la fila");
 	}
 
-	/** El aviso del editor cabe entero y los campos de ángulo muestran su rango. */
+	/** Los campos de ángulo del editor muestran su rango. */
 	private void verifyEditScreenNoteAndHints(ClientGameTestContext context) {
 		context.setScreen(() -> new NpcEditScreen(null, definition()));
 		context.waitTicks(1);
@@ -320,18 +320,10 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			if (!(screen instanceof NpcEditScreen)) {
 				throw new AssertionError("No se abrió el editor de NPC");
 			}
-			int noteY = (int) readField(screen, "noteY");
-			int noteHeight = (int) readField(screen, "noteHeight");
-			int bottom = UiLayout.content(client.getWindow().getGuiScaledWidth(),
-					client.getWindow().getGuiScaledHeight(), 620).bottom();
-			if (noteHeight <= 0 || noteY + noteHeight > bottom) {
-				throw new AssertionError("El aviso del editor no cabe entero: " + noteY + "+" + noteHeight
-						+ " > " + bottom);
-			}
 			assertEditHint(screen, "npcplayers.screen.edit.yaw", "npcplayers.screen.edit.yaw_hint");
 			assertEditHint(screen, "npcplayers.screen.edit.pitch", "npcplayers.screen.edit.pitch_hint");
 		});
-		LOGGER.info("Editor: el aviso cabe entero y Giro/Inclinación tienen pista");
+		LOGGER.info("Editor: Giro/Inclinación tienen pista");
 
 		context.setScreen(() -> new NpcEditScreen(null, null));
 		context.waitTicks(1);
