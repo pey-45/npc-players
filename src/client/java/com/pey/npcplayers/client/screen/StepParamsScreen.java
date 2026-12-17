@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -31,7 +32,6 @@ public final class StepParamsScreen extends NpcScreen {
 	private final @Nullable Screen acceptTarget;
 	private final Map<String, ParamField> fields = new LinkedHashMap<>();
 	private final Map<String, AbstractWidget> widgets = new LinkedHashMap<>();
-	private final Map<String, Integer> labelY = new LinkedHashMap<>();
 	private final Map<String, Integer> stackedLabelY = new LinkedHashMap<>();
 	private final Map<String, Integer> errorY = new LinkedHashMap<>();
 	private final Map<String, Integer> errorX = new LinkedHashMap<>();
@@ -43,8 +43,6 @@ public final class StepParamsScreen extends NpcScreen {
 	private static final int PREVIEW_HEIGHT = 19;
 	private static final int COLUMN_GAP = 10;
 	private static final int ROW_GAP = 4;
-	private static final int EDIT_GAP = 6;
-	private static final int MIN_EDIT_WIDTH = 72;
 	private static final int STACKED_LABEL_EXTRA = 11;
 	private static final int ERROR_LINE_HEIGHT = 10;
 	private int formX;
@@ -78,7 +76,6 @@ public final class StepParamsScreen extends NpcScreen {
 	protected void build() {
 		this.fields.clear();
 		this.widgets.clear();
-		this.labelY.clear();
 		this.stackedLabelY.clear();
 		this.errorY.clear();
 		this.errorX.clear();
@@ -201,7 +198,6 @@ public final class StepParamsScreen extends NpcScreen {
 			}
 		}
 
-		this.labelY.clear();
 		this.stackedLabelY.clear();
 		this.errorY.clear();
 		this.errorX.clear();
@@ -211,43 +207,52 @@ public final class StepParamsScreen extends NpcScreen {
 			this.positionButton.visible = false;
 		}
 
+		// Primero los campos fijos (selector incluido) y luego los que dependen de una opción:
+		// al cambiar de opción solo cambia la parte de abajo.
+		List<ParamField> ordered = new ArrayList<>();
+		for (ParamField field : visible) {
+			if (field.showIfKey() == null) {
+				ordered.add(field);
+			}
+		}
+		for (ParamField field : visible) {
+			if (field.showIfKey() != null) {
+				ordered.add(field);
+			}
+		}
+
 		int y = this.gridTop;
 		int i = 0;
-		while (i < visible.size()) {
-			ParamField field = visible.get(i);
+		while (i < ordered.size()) {
+			ParamField field = ordered.get(i);
 			List<ParamField> row = new ArrayList<>();
 			boolean fullRow = false;
 			boolean xyzRow = false;
-			if (this.hasKeys(visible, i, "x", "y", "z")) {
-				row.add(visible.get(i));
-				row.add(visible.get(i + 1));
-				row.add(visible.get(i + 2));
+			if (this.hasKeys(ordered, i, "x", "y", "z")) {
+				row.add(ordered.get(i));
+				row.add(ordered.get(i + 1));
+				row.add(ordered.get(i + 2));
 				i += 3;
 				xyzRow = true;
-			} else if (this.hasKeys(visible, i, "yaw", "pitch")) {
-				row.add(field);
-				row.add(visible.get(i + 1));
-				i += 2;
-			} else if (field.type() == ParamField.Type.BOOL || field.type() == ParamField.Type.TEXT) {
+			} else if (this.isFullRow(field)) {
 				row.add(field);
 				i++;
 				fullRow = true;
 			} else {
-				ParamField next = i + 1 < visible.size() ? visible.get(i + 1) : null;
-				if (next != null && next.type() != ParamField.Type.BOOL && next.type() != ParamField.Type.TEXT
-						&& !this.startsGroup(visible, i + 1)) {
-					row.add(field);
+				// Dos columnas, solo entre campos que dependen del mismo selector
+				row.add(field);
+				i++;
+				ParamField next = i < ordered.size() ? ordered.get(i) : null;
+				if (next != null && !this.isFullRow(next) && !this.hasKeys(ordered, i, "x", "y", "z")
+						&& Objects.equals(field.showIfKey(), next.showIfKey())) {
 					row.add(next);
-					i += 2;
-				} else {
-					row.add(field);
 					i++;
 				}
 			}
 
 			int count = row.size();
 			int colWidth;
-			if (count == 1 && fullRow) {
+			if (fullRow) {
 				colWidth = this.formWidth;
 			} else if (count == 3) {
 				colWidth = Math.max(20, (this.formWidth - COLUMN_GAP * 2) / 3);
@@ -255,14 +260,10 @@ public final class StepParamsScreen extends NpcScreen {
 				colWidth = Math.max(20, (this.formWidth - COLUMN_GAP) / 2);
 			}
 
-			// Misma altura de fila en ambas columnas aunque una etiqueta larga vaya encima.
-			boolean[] stacked = new boolean[count];
+			// Las casillas de texto llevan siempre la etiqueta encima
 			int rowHeight = 20;
-			for (int c = 0; c < count; c++) {
-				ParamField item = row.get(c);
-				if (item.type() != ParamField.Type.ENUM && item.type() != ParamField.Type.BOOL
-						&& this.font.width(this.paramLabel(item)) + EDIT_GAP + MIN_EDIT_WIDTH > colWidth) {
-					stacked[c] = true;
+			for (ParamField item : row) {
+				if (this.hasLabelAbove(item)) {
 					rowHeight = 20 + STACKED_LABEL_EXTRA;
 				}
 			}
@@ -280,24 +281,11 @@ public final class StepParamsScreen extends NpcScreen {
 					continue;
 				}
 				int colX = this.formX + c * (colWidth + COLUMN_GAP);
-				if (item.type() == ParamField.Type.ENUM || item.type() == ParamField.Type.BOOL) {
-					widget.setX(colX);
-					widget.setWidth(colWidth);
-					widget.setY(widgetY);
-				} else {
-					Component label = this.paramLabel(item);
-					int labelWidth = this.font.width(label);
-					if (stacked[c]) {
-						widget.setX(colX);
-						widget.setWidth(colWidth);
-						widget.setY(widgetY);
-						this.stackedLabelY.put(item.key(), widgetY - STACKED_LABEL_EXTRA);
-					} else {
-						widget.setX(colX + labelWidth + EDIT_GAP);
-						widget.setWidth(Math.max(20, colWidth - labelWidth - EDIT_GAP));
-						widget.setY(widgetY);
-						this.labelY.put(item.key(), widgetY + 6);
-					}
+				widget.setX(colX);
+				widget.setWidth(colWidth);
+				widget.setY(widgetY);
+				if (this.hasLabelAbove(item)) {
+					this.stackedLabelY.put(item.key(), widgetY - STACKED_LABEL_EXTRA);
 				}
 				if (rowHasError && this.fieldErrors.containsKey(item.key())) {
 					this.errorY.put(item.key(), y + rowHeight + 1);
@@ -318,8 +306,14 @@ public final class StepParamsScreen extends NpcScreen {
 		this.contentBottom = visible.isEmpty() ? this.gridTop : y - ROW_GAP;
 	}
 
-	private boolean startsGroup(List<ParamField> fields, int index) {
-		return this.hasKeys(fields, index, "x", "y", "z") || this.hasKeys(fields, index, "yaw", "pitch");
+	/** Fila entera: texto, casillas y los selectores que siempre se ven. */
+	private boolean isFullRow(ParamField field) {
+		return field.type() == ParamField.Type.TEXT || field.type() == ParamField.Type.BOOL
+				|| field.type() == ParamField.Type.ENUM && field.showIfKey() == null;
+	}
+
+	private boolean hasLabelAbove(ParamField field) {
+		return field.type() != ParamField.Type.ENUM && field.type() != ParamField.Type.BOOL;
 	}
 
 	private boolean hasKeys(List<ParamField> fields, int start, String first, String... rest) {
@@ -442,11 +436,6 @@ public final class StepParamsScreen extends NpcScreen {
 				continue;
 			}
 			Component label = this.paramLabel(field);
-			Integer inlineY = this.labelY.get(field.key());
-			if (inlineY != null) {
-				graphics.text(this.font, label, widget.getX() - EDIT_GAP - this.font.width(label), inlineY,
-						UiColors.LABEL);
-			}
 			Integer aboveY = this.stackedLabelY.get(field.key());
 			if (aboveY != null) {
 				UiDraw.fieldLabel(graphics, this.font, label, widget.getX(), aboveY);

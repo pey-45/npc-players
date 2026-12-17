@@ -962,6 +962,20 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		capture(context, "parametros-clic" + suffix, () -> new StepParamsScreen(null, action("click"), clickParams(),
 				params -> {
 				}, 3));
+		// Una captura por variante de cada acción, para comparar la colocación de campos
+		for (String[] variant : new String[][] { { "look", "target", "angle" }, { "look", "target", "turn" },
+				{ "look", "target", "block" }, { "look", "target", "entity" }, { "click", "frequency", "continuous" },
+				{ "click", "frequency", "interval" }, { "inventory", "op", "drop" }, { "pose", "op", "sneak" },
+				{ "chat", "kind", "message" }, { "wait", null, null } }) {
+			NpcAction variantAction = action(variant[0]);
+			JsonObject variantParams = variantAction.defaultParams().deepCopy();
+			if (variant[1] != null) {
+				variantParams.addProperty(variant[1], variant[2]);
+			}
+			capture(context, "parametros-" + variant[0] + (variant[2] == null ? "" : "-" + variant[2]) + suffix,
+					() -> new StepParamsScreen(null, variantAction, variantParams, params -> {
+					}, 2));
+		}
 
 		String json = NpcJson.toJson(granjero).toString();
 		ClientNpcState.loadForTest(listData(5, true, List.of(granjeroSummary), List.of()), null,

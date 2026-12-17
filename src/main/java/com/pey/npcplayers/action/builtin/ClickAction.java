@@ -54,8 +54,9 @@ public final class ClickAction implements NpcAction {
 		return List.of(
 				ParamField.choice("button", "attack", "use"),
 				ParamField.choice("frequency", "once", "continuous", "interval", "until_broken"),
-				ParamField.integer("interval").showIf("frequency", "interval"),
-				ParamField.integer("durationTicks").showIf("frequency", "continuous", "interval")
+				// Duración antes que intervalo: al pasar de «Sin parar» a «Cada N ticks» no se mueve
+				ParamField.integer("durationTicks").showIf("frequency", "continuous", "interval"),
+				ParamField.integer("interval").showIf("frequency", "interval")
 		);
 	}
 
