@@ -5,7 +5,6 @@ import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.action.NpcAction;
 import com.pey.npcplayers.action.ParamField;
 import com.pey.npcplayers.action.StepResult;
-import com.pey.npcplayers.action.builtin.BlockAction;
 import com.pey.npcplayers.action.builtin.ChatAction;
 import com.pey.npcplayers.action.builtin.ClickAction;
 import com.pey.npcplayers.action.builtin.InventoryAction;
@@ -52,7 +51,7 @@ class BuiltinActionsTest {
 	void registersAllBuiltinsInOrder() {
 		TestActions.ensureRegistered();
 		assertEquals(List.of(
-				"npcplayers:move", "npcplayers:look", "npcplayers:click", "npcplayers:block",
+				"npcplayers:move", "npcplayers:look", "npcplayers:pose", "npcplayers:click",
 				"npcplayers:inventory", "npcplayers:wait", "npcplayers:chat", "npcplayers:unrecorded"),
 				ActionRegistry.all().stream().map(action -> action.id().toString()).toList());
 	}
@@ -140,14 +139,14 @@ class BuiltinActionsTest {
 	}
 
 	@Test
-	void blockValidatesAndDescribes() {
-		BlockAction action = new BlockAction();
-		assertNull(action.validate(action.defaultParams()));
-		assertEquals("npcplayers.step.block.break", describeKey(action, action.defaultParams()));
-		assertEquals("npcplayers.step.block.place",
-				describeKey(action, with(action.defaultParams(), "op", "place")));
-		assertEquals("npcplayers.error.block.op",
-				action.validate(with(action.defaultParams(), "op", "explode")));
+	void clickUntilBrokenOnlyWithAttack() {
+		ClickAction action = new ClickAction();
+		JsonObject attack = with(with(action.defaultParams(), "button", "attack"), "frequency", "until_broken");
+		attack.addProperty("durationTicks", 0);
+		assertNull(action.validate(attack));
+		assertEquals("npcplayers.step.click.until_broken", describeKey(action, attack));
+		assertEquals("npcplayers.error.click.until_broken",
+				action.validate(with(attack, "button", "use")));
 	}
 
 	@Test
@@ -226,7 +225,7 @@ class BuiltinActionsTest {
 		ParamField blocks = fields.stream().filter(field -> field.key().equals("blocks")).findFirst()
 				.orElseThrow(() -> new AssertionError("Campos: " + fields));
 		assertEquals("mode", blocks.showIfKey());
-		assertEquals("blocks", blocks.showIfValue());
+		assertEquals(List.of("blocks"), blocks.showIfValues());
 
 		ParamField mode = fields.stream().filter(field -> field.key().equals("mode")).findFirst().orElseThrow();
 		assertEquals(ParamField.Type.ENUM, mode.type());

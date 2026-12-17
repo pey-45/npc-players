@@ -114,6 +114,21 @@ public class NpcActionVariantsGameTest {
 		return new Step(id("look"), params);
 	}
 
+	private static Step lookTurnStep(double turnYaw, double turnPitch) {
+		JsonObject params = new JsonObject();
+		params.addProperty("target", "turn");
+		params.addProperty("turnYaw", turnYaw);
+		params.addProperty("turnPitch", turnPitch);
+		return new Step(id("look"), params);
+	}
+
+	private static Step poseStep(String op, int durationTicks) {
+		JsonObject params = new JsonObject();
+		params.addProperty("op", op);
+		params.addProperty("durationTicks", durationTicks);
+		return new Step(id("pose"), params);
+	}
+
 	private static Step lookBlockStep(BlockPos absolute) {
 		JsonObject params = new JsonObject();
 		params.addProperty("target", "block");
@@ -278,6 +293,124 @@ public class NpcActionVariantsGameTest {
 		boolean[] rose = {false};
 		Sequence sequence = once(moveBlocksStep("east", 2.0, "walk", true));
 		onFree(helper, name, start, -90.0F, sequence, npc -> {
+			double startY = npc.getY();
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				if (npc.getY() > startY + 0.4) {
+					rose[0] = true;
+				}
+				assertFinished(helper, runner);
+				helper.assertTrue(rose[0], "La Y del NPC debe subir al saltar, estaba en " + startY);
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	/** Atrás: retrocede sin darse la vuelta (mirando al este, acaba 2 bloques más al oeste). */
+	@GameTest(maxTicks = TIMEOUT)
+	public void moveBackKeepsFacing(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarBack";
+		BlockPos start = new BlockPos(4, 2, 4);
+		Sequence sequence = once(moveBlocksStep("back", 2.0, "walk", false));
+		onFree(helper, name, start, -90.0F, sequence, npc -> {
+			double targetX = npc.getX() - 2.0;
+			double targetZ = npc.getZ();
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(horizontalDistance(npc, targetX, targetZ) <= 0.5,
+						"Debe acabar 2 bloques detrás, está en " + npc.getX() + ", " + npc.getZ());
+				helper.assertTrue(Math.abs(Mth.wrapDegrees(npc.getYRot() + 90.0F)) < 1.0F,
+						"Debe seguir mirando al este, giro " + npc.getYRot());
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	/** Izquierda: mirando al este, se desplaza de lado hacia el norte. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void moveLeftStrafes(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarLeft";
+		BlockPos start = new BlockPos(3, 2, 4);
+		Sequence sequence = once(moveBlocksStep("left", 2.0, "walk", false));
+		onFree(helper, name, start, -90.0F, sequence, npc -> {
+			double targetX = npc.getX();
+			double targetZ = npc.getZ() - 2.0;
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(horizontalDistance(npc, targetX, targetZ) <= 0.5,
+						"Debe acabar 2 bloques a su izquierda, está en " + npc.getX() + ", " + npc.getZ());
+				helper.assertTrue(Math.abs(Mth.wrapDegrees(npc.getYRot() + 90.0F)) < 1.0F,
+						"Debe seguir mirando al este, giro " + npc.getYRot());
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	/** Girar suma a la vista actual: 90° a la derecha y 30° arriba, y luego 180° a la izquierda. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void lookTurnsRelative(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarTurn";
+		Sequence sequence = once(lookTurnStep(90.0, 30.0), lookTurnStep(-180.0, 0.0));
+		onFree(helper, name, new BlockPos(3, 2, 4), 0.0F, sequence, npc -> {
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				assertFinished(helper, runner);
+				helper.assertTrue(Math.abs(Mth.wrapDegrees(npc.getYRot() + 90.0F)) < 0.5F,
+						"Tras +90 y -180 el giro debe ser -90, es " + npc.getYRot());
+				helper.assertTrue(Math.abs(npc.getXRot() + 30.0F) < 0.5F,
+						"30° hacia arriba es inclinación -30, es " + npc.getXRot());
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	/** Agacharse en el sitio y levantarse al acabar el paso. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void poseSneaksInPlace(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarCrouch";
+		boolean[] sawSneak = {false};
+		Sequence sequence = once(poseStep("sneak", 10));
+		onFree(helper, name, new BlockPos(3, 2, 4), 0.0F, sequence, npc -> {
+			double startX = npc.getX();
+			double startZ = npc.getZ();
+			SequenceRunner runner = manager(helper).runner(npc);
+			helper.assertTrue(runner != null, "El NPC debe tener un runner");
+			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.succeedWhen(() -> {
+				if (npc.isShiftKeyDown()) {
+					sawSneak[0] = true;
+				}
+				assertFinished(helper, runner);
+				helper.assertTrue(sawSneak[0], "El NPC debe agacharse en algún tick");
+				helper.assertFalse(npc.isShiftKeyDown(), "Al acabar el paso debe levantarse");
+				helper.assertTrue(horizontalDistance(npc, startX, startZ) <= 0.1, "No debe moverse");
+				NpcTestSlot.release(helper);
+			});
+		});
+	}
+
+	/** Saltar con 1 tick da un salto. */
+	@GameTest(maxTicks = TIMEOUT)
+	public void poseJumpsOnce(GameTestHelper helper) {
+		ground(helper);
+		String name = "VarHop";
+		boolean[] rose = {false};
+		Sequence sequence = once(waitStep(10), poseStep("jump", 1), waitStep(20));
+		onFree(helper, name, new BlockPos(3, 2, 4), 0.0F, sequence, npc -> {
 			double startY = npc.getY();
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");

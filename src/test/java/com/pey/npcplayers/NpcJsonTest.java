@@ -2,12 +2,12 @@ package com.pey.npcplayers;
 
 import com.google.gson.JsonObject;
 import com.pey.npcplayers.action.NpcAction;
-import com.pey.npcplayers.action.builtin.BlockAction;
 import com.pey.npcplayers.action.builtin.ChatAction;
 import com.pey.npcplayers.action.builtin.ClickAction;
 import com.pey.npcplayers.action.builtin.InventoryAction;
 import com.pey.npcplayers.action.builtin.LookAction;
 import com.pey.npcplayers.action.builtin.MoveAction;
+import com.pey.npcplayers.action.builtin.PoseAction;
 import com.pey.npcplayers.action.builtin.UnrecordedAction;
 import com.pey.npcplayers.action.builtin.WaitAction;
 import com.pey.npcplayers.model.NpcDefinition;
@@ -33,7 +33,7 @@ class NpcJsonTest {
 		TestActions.ensureRegistered();
 
 		List<Step> steps = new ArrayList<>();
-		for (NpcAction action : List.of(new MoveAction(), new LookAction(), new ClickAction(), new BlockAction(),
+		for (NpcAction action : List.of(new MoveAction(), new LookAction(), new ClickAction(), new PoseAction(),
 				new InventoryAction(), new WaitAction(), new ChatAction(), new UnrecordedAction())) {
 			steps.add(new Step(action.id(), action.defaultParams()));
 		}

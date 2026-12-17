@@ -30,8 +30,9 @@ import org.jspecify.annotations.Nullable;
 
 public final class ClickAction implements NpcAction {
 	private static final String COOLDOWN_KEY = "useCooldown";
+	private static final String BREAK_POS_KEY = "breakPos";
 	private static final List<String> BUTTONS = List.of("attack", "use");
-	private static final List<String> FREQUENCIES = List.of("once", "continuous", "interval");
+	private static final List<String> FREQUENCIES = List.of("once", "continuous", "interval", "until_broken");
 
 	@Override
 	public Identifier id() {
@@ -52,9 +53,9 @@ public final class ClickAction implements NpcAction {
 	public List<ParamField> fields() {
 		return List.of(
 				ParamField.choice("button", "attack", "use"),
-				ParamField.choice("frequency", "once", "continuous", "interval"),
+				ParamField.choice("frequency", "once", "continuous", "interval", "until_broken"),
 				ParamField.integer("interval").showIf("frequency", "interval"),
-				ParamField.integer("durationTicks")
+				ParamField.integer("durationTicks").showIf("frequency", "continuous", "interval")
 		);
 	}
 
@@ -78,10 +79,14 @@ public final class ClickAction implements NpcAction {
 		if (!Params.oneOf(frequency, FREQUENCIES)) {
 			return "npcplayers.error.click.frequency";
 		}
+		if (frequency.equals("until_broken") && !button.equals("attack")) {
+			return "npcplayers.error.click.until_broken";
+		}
 		if (Params.getInt(params, "interval", 20) < 1) {
 			return "npcplayers.error.click.interval";
 		}
-		if (!frequency.equals("once") && Params.getInt(params, "durationTicks", 200) < 1) {
+		if ((frequency.equals("continuous") || frequency.equals("interval"))
+				&& Params.getInt(params, "durationTicks", 200) < 1) {
 			return "npcplayers.error.click.duration";
 		}
 		return null;
@@ -102,6 +107,9 @@ public final class ClickAction implements NpcAction {
 			ctx.input().abortMining();
 			return StepResult.DONE;
 		}
+		if (frequency.equals("until_broken")) {
+			return attackUntilBroken(ctx);
+		}
 		int duration = Params.getInt(params, "durationTicks", 200);
 		int tick = ctx.ticksInStep();
 		int interval = frequency.equals("interval") ? Params.getInt(params, "interval", 20) : 1;
@@ -120,6 +128,36 @@ public final class ClickAction implements NpcAction {
 	public void stop(ActionContext ctx) {
 		releaseUsing(ctx);
 		ctx.input().abortMining();
+	}
+
+	/** Pica el bloque que mira al empezar el paso y acaba justo cuando se rompe. */
+	private static StepResult attackUntilBroken(ActionContext ctx) {
+		NpcPlayer npc = ctx.npc();
+		HitResult hit = target(npc);
+		BlockPos pos = ctx.state().get(BREAK_POS_KEY) instanceof BlockPos stored ? stored : null;
+		if (pos == null) {
+			if (hit.getType() != HitResult.Type.BLOCK) {
+				return StepResult.failed("npcplayers.error.run.no_block");
+			}
+			pos = ((BlockHitResult) hit).getBlockPos();
+			ctx.state().put(BREAK_POS_KEY, pos);
+		}
+		BlockState state = npc.level().getBlockState(pos);
+		if (state.isAir()) {
+			ctx.input().clearMining();
+			return StepResult.DONE;
+		}
+		// Si ha dejado de apuntarlo (se ha movido o girado) o no se puede romper, se pausa con motivo
+		if (hit.getType() != HitResult.Type.BLOCK || !((BlockHitResult) hit).getBlockPos().equals(pos)) {
+			ctx.input().abortMining();
+			return StepResult.failed("npcplayers.error.run.no_block");
+		}
+		if (state.getDestroyProgress(npc, npc.level(), pos) <= 0.0F) {
+			ctx.input().abortMining();
+			return StepResult.failed("npcplayers.error.run.unbreakable");
+		}
+		mineBlock(ctx, (BlockHitResult) hit);
+		return npc.level().getBlockState(pos).isAir() ? StepResult.DONE : StepResult.RUNNING;
 	}
 
 	private static void click(ActionContext ctx, String button) {

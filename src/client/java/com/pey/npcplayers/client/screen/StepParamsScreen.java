@@ -482,7 +482,7 @@ public final class StepParamsScreen extends NpcScreen {
 		return switch (this.action.id().getPath()) {
 			case "click" -> Component.translatable("npcplayers.param.click.note");
 			case "wait" -> Component.translatable("npcplayers.param.wait.note");
-			case "block" -> Component.translatable("npcplayers.param.block.note");
+			case "pose" -> Component.translatable("npcplayers.param.pose.note");
 			default -> null;
 		};
 	}

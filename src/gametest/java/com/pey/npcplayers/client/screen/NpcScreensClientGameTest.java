@@ -969,7 +969,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition guard = new SavedPosition(-52.0, 71.0, 210.0, 180.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Granjero", true, "running", 2, 8, 13, "forever", 1, "", farmer,
-						"npcplayers.action.block", 4),
+						"npcplayers.action.click", 4),
 				new NpcSummary("Minero", true, "paused", 4, 12, 3, "times", 3, "npcplayers.error.run.stuck", miner,
 						"npcplayers.action.move", 3),
 				new NpcSummary("Pescador", true, "stopped", 0, 5, 0, "once", 1, "", fisher,
@@ -1024,7 +1024,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	private static NpcSummary granjeroSummary(int slots) {
 		SavedPosition farmer = new SavedPosition(120.5, 64.0, -340.5, 90.0F, 0.0F, "minecraft:overworld");
 		return new NpcSummary("Granjero", true, "running", 2, 8, 14, "forever", 1, "", farmer,
-				"npcplayers.action.block", slots);
+				"npcplayers.action.click", slots);
 	}
 
 	private static Sequence waitSequence(int ticks) {
@@ -1040,9 +1040,9 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				new Sequence(RepeatMode.FOREVER, 1, List.of(
 						step("move", moveParams()),
 						step("look", lookParams()),
-						step("block", blockParams()),
+						step("click", breakParams()),
 						step("inventory", inventoryParams()),
-						step("block", blockParams()),
+						step("click", breakParams()),
 						step("wait", waitParams()),
 						step("move", moveParams()),
 						step("chat", chatParams()))), null);
@@ -1092,12 +1092,10 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		return params;
 	}
 
-	private static JsonObject blockParams() {
+	private static JsonObject breakParams() {
 		JsonObject params = new JsonObject();
-		params.addProperty("op", "break");
-		params.addProperty("x", 124);
-		params.addProperty("y", 63);
-		params.addProperty("z", -341);
+		params.addProperty("button", "attack");
+		params.addProperty("frequency", "until_broken");
 		return params;
 	}
 

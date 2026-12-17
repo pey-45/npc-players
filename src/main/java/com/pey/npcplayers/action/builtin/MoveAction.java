@@ -15,7 +15,9 @@ import org.jspecify.annotations.Nullable;
 public final class MoveAction implements NpcAction {
 	private static final String STATE_KEY = "move";
 	private static final List<String> MODES = List.of("blocks", "coordinate");
-	private static final List<String> DIRECTIONS = List.of("north", "south", "east", "west", "facing");
+	private static final List<String> DIRECTIONS = List.of("north", "south", "east", "west", "facing", "back", "left", "right");
+	/** Direcciones relativas a la vista: el NPC sigue mirando igual y se desplaza de espaldas o de lado. */
+	private static final List<String> RELATIVE = List.of("back", "left", "right");
 	private static final List<String> GAITS = List.of("walk", "sprint", "sneak");
 
 	@Override
@@ -42,7 +44,7 @@ public final class MoveAction implements NpcAction {
 		return List.of(
 				ParamField.choice("mode", "blocks", "coordinate"),
 				ParamField.decimal("blocks").showIf("mode", "blocks"),
-				ParamField.choice("direction", "north", "south", "east", "west", "facing").showIf("mode", "blocks"),
+				ParamField.choice("direction", "north", "south", "east", "west", "facing", "back", "left", "right").showIf("mode", "blocks"),
 				ParamField.decimal("x").showIf("mode", "coordinate"),
 				ParamField.decimal("y").showIf("mode", "coordinate"),
 				ParamField.decimal("z").showIf("mode", "coordinate"),
@@ -64,7 +66,7 @@ public final class MoveAction implements NpcAction {
 					gaitText);
 		}
 		String direction = Params.getString(params, "direction", "facing");
-		return Component.translatable("npcplayers.step.move.blocks",
+		return Component.translatable(RELATIVE.contains(direction) ? "npcplayers.step.move.relative" : "npcplayers.step.move.blocks",
 				Params.number(Params.getDouble(params, "blocks", 5.0)),
 				Params.translated("npcplayers.direction." + direction),
 				gaitText);
@@ -103,16 +105,21 @@ public final class MoveAction implements NpcAction {
 
 	private static final class MoveState {
 		private final Vec3 target;
+		/** Giro que se mantiene en los movimientos relativos; null si el NPC gira hacia el destino. */
+		private final @Nullable Float keepYaw;
 		private double travelled;
 
-		private MoveState(Vec3 target) {
+		private MoveState(Vec3 target, @Nullable Float keepYaw) {
 			this.target = target;
+			this.keepYaw = keepYaw;
 		}
 	}
 
 	@Override
 	public void start(ActionContext ctx, JsonObject params) {
-		ctx.state().put(STATE_KEY, new MoveState(target(ctx, params)));
+		boolean relative = Params.getString(params, "mode", "blocks").equals("blocks")
+				&& RELATIVE.contains(Params.getString(params, "direction", "facing"));
+		ctx.state().put(STATE_KEY, new MoveState(target(ctx, params), relative ? ctx.npc().getYRot() : null));
 	}
 
 	@Override
@@ -132,8 +139,17 @@ public final class MoveAction implements NpcAction {
 		String gait = Params.getString(params, "gait", "walk");
 		ctx.input().setSprinting(gait.equals("sprint"));
 		ctx.input().setSneaking(gait.equals("sneak"));
-		ctx.input().setMovement(1.0F, 0.0F);
-		ctx.input().look((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0), 0.0F);
+		if (state.keepYaw == null) {
+			ctx.input().setMovement(1.0F, 0.0F);
+			ctx.input().look((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0), 0.0F);
+		} else {
+			// Sin girar: el destino se pasa a avance y paso lateral respecto a la vista guardada
+			double yaw = Math.toRadians(state.keepYaw);
+			double forward = (dx * -Math.sin(yaw) + dz * Math.cos(yaw)) / distance;
+			double strafe = (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / distance;
+			ctx.input().setMovement((float) forward, (float) strafe);
+			ctx.input().look(state.keepYaw, npc.getXRot());
+		}
 		ctx.input().setJumping(Params.getBool(params, "jump", false) || npc.isInWater());
 
 		// Progreso acumulado en bloques durante la última ventana de 40 ticks.
@@ -161,11 +177,26 @@ public final class MoveAction implements NpcAction {
 					Params.getDouble(params, "z", 0.0));
 		}
 		String directionName = Params.getString(params, "direction", "facing");
+		double blocks = Params.getDouble(params, "blocks", 5.0);
+		if (RELATIVE.contains(directionName)) {
+			double yaw = Math.toRadians(ctx.npc().getYRot());
+			// Adelante es (-sen, cos) y la izquierda (cos, sen), como zza y xxa del jugador
+			double stepX = switch (directionName) {
+				case "back" -> Math.sin(yaw);
+				case "left" -> Math.cos(yaw);
+				default -> -Math.cos(yaw);
+			};
+			double stepZ = switch (directionName) {
+				case "back" -> -Math.cos(yaw);
+				case "left" -> Math.sin(yaw);
+				default -> -Math.sin(yaw);
+			};
+			return new Vec3(ctx.npc().getX() + stepX * blocks, ctx.npc().getY(), ctx.npc().getZ() + stepZ * blocks);
+		}
 		Direction direction = directionName.equals("facing") ? Direction.fromYRot(ctx.npc().getYRot()) : Direction.byName(directionName);
 		if (direction == null || !direction.getAxis().isHorizontal()) {
 			direction = Direction.fromYRot(ctx.npc().getYRot());
 		}
-		double blocks = Params.getDouble(params, "blocks", 5.0);
 		var npc = ctx.npc();
 		return new Vec3(
 				npc.getX() + direction.getStepX() * blocks,

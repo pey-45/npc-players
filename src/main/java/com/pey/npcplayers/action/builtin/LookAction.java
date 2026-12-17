@@ -12,13 +12,14 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
 public final class LookAction implements NpcAction {
-	private static final List<String> TARGETS = List.of("angle", "block", "entity", "nearest_player");
+	private static final List<String> TARGETS = List.of("angle", "turn", "block", "entity", "nearest_player");
 
 	@Override
 	public Identifier id() {
@@ -31,6 +32,8 @@ public final class LookAction implements NpcAction {
 		params.addProperty("target", "angle");
 		params.addProperty("yaw", 0.0);
 		params.addProperty("pitch", 0.0);
+		params.addProperty("turnYaw", 90.0);
+		params.addProperty("turnPitch", 0.0);
 		params.addProperty("x", 0);
 		params.addProperty("y", 0);
 		params.addProperty("z", 0);
@@ -41,9 +44,11 @@ public final class LookAction implements NpcAction {
 	@Override
 	public List<ParamField> fields() {
 		return List.of(
-				ParamField.choice("target", "angle", "block", "entity", "nearest_player"),
+				ParamField.choice("target", "angle", "turn", "block", "entity", "nearest_player"),
 				ParamField.decimal("yaw").showIf("target", "angle"),
 				ParamField.decimal("pitch").showIf("target", "angle"),
+				ParamField.decimal("turnYaw").showIf("target", "turn"),
+				ParamField.decimal("turnPitch").showIf("target", "turn"),
 				ParamField.integer("x").showIf("target", "block"),
 				ParamField.integer("y").showIf("target", "block"),
 				ParamField.integer("z").showIf("target", "block"),
@@ -62,6 +67,7 @@ public final class LookAction implements NpcAction {
 			case "entity" -> Component.translatable("npcplayers.step.look.entity",
 					Params.getString(params, "entityType", "minecraft:cow"));
 			case "nearest_player" -> Component.translatable("npcplayers.step.look.nearest_player");
+			case "turn" -> describeTurn(Params.getDouble(params, "turnYaw", 0.0), Params.getDouble(params, "turnPitch", 0.0));
 			default -> Component.translatable("npcplayers.step.look.angle",
 					Params.number(Params.getDouble(params, "yaw", 0.0)),
 					Params.number(Params.getDouble(params, "pitch", 0.0)));
@@ -81,6 +87,14 @@ public final class LookAction implements NpcAction {
 		double pitch = Params.getDouble(params, "pitch", 0.0);
 		if (!Double.isFinite(pitch) || pitch < -90.0 || pitch > 90.0) {
 			return "npcplayers.error.look.pitch";
+		}
+		double turnYaw = Params.getDouble(params, "turnYaw", 0.0);
+		if (!Double.isFinite(turnYaw) || turnYaw < -360.0 || turnYaw > 360.0) {
+			return "npcplayers.error.look.turn_yaw";
+		}
+		double turnPitch = Params.getDouble(params, "turnPitch", 0.0);
+		if (!Double.isFinite(turnPitch) || turnPitch < -180.0 || turnPitch > 180.0) {
+			return "npcplayers.error.look.turn_pitch";
 		}
 		String entityType = Params.getString(params, "entityType", "minecraft:cow");
 		if (Identifier.tryParse(entityType) == null) {
@@ -115,11 +129,30 @@ public final class LookAction implements NpcAction {
 				}
 				ctx.input().lookAt(player.getEyePosition());
 			}
+			// Giro relativo: positivo a la derecha y hacia arriba (en Minecraft la inclinación negativa es arriba)
+			case "turn" -> ctx.input().look(
+					Mth.wrapDegrees(ctx.npc().getYRot() + (float) Params.getDouble(params, "turnYaw", 0.0)),
+					ctx.npc().getXRot() - (float) Params.getDouble(params, "turnPitch", 0.0));
 			default -> ctx.input().look(
 					(float) Params.getDouble(params, "yaw", 0.0),
 					(float) Params.getDouble(params, "pitch", 0.0));
 		}
 		return StepResult.DONE;
+	}
+
+	/** «Girar 30° a la derecha y 10° hacia arriba»; omite la parte que valga 0. */
+	private static Component describeTurn(double yaw, double pitch) {
+		Component horizontal = yaw == 0.0 ? null : Component.translatable(
+				yaw > 0.0 ? "npcplayers.step.look.turn.right" : "npcplayers.step.look.turn.left", Params.number(Math.abs(yaw)));
+		Component vertical = pitch == 0.0 ? null : Component.translatable(
+				pitch > 0.0 ? "npcplayers.step.look.turn.up" : "npcplayers.step.look.turn.down", Params.number(Math.abs(pitch)));
+		if (horizontal != null && vertical != null) {
+			return Component.translatable("npcplayers.step.look.turn.both", horizontal, vertical);
+		}
+		if (horizontal == null && vertical == null) {
+			return Component.translatable("npcplayers.step.look.turn.none");
+		}
+		return Component.translatable("npcplayers.step.look.turn", horizontal != null ? horizontal : vertical);
 	}
 
 	private static @Nullable Entity nearestEntity(NpcPlayer npc, String entityType) {

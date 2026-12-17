@@ -17,7 +17,7 @@ public final class FormParams {
 		if (field.showIfKey() == null) {
 			return true;
 		}
-		return field.showIfValue() != null && field.showIfValue().equals(values.get(field.showIfKey()));
+		return field.showIfValues().contains(values.get(field.showIfKey()));
 	}
 
 	/** Devuelve null si algún número visible no es válido. */

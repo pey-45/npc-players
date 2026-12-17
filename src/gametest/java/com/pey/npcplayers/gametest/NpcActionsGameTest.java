@@ -107,13 +107,20 @@ public class NpcActionsGameTest {
 		return new Step(id("move"), params);
 	}
 
-	private static Step blockStep(String op, BlockPos absolute) {
+	private static Step lookAtBlockStep(BlockPos absolute) {
 		JsonObject params = new JsonObject();
-		params.addProperty("op", op);
+		params.addProperty("target", "block");
 		params.addProperty("x", absolute.getX());
 		params.addProperty("y", absolute.getY());
 		params.addProperty("z", absolute.getZ());
-		return new Step(id("block"), params);
+		return new Step(id("look"), params);
+	}
+
+	private static Step clickStep(String button, String frequency) {
+		JsonObject params = new JsonObject();
+		params.addProperty("button", button);
+		params.addProperty("frequency", frequency);
+		return new Step(id("click"), params);
 	}
 
 	private static Step inventoryStep(String op, int slot) {
@@ -199,9 +206,12 @@ public class NpcActionsGameTest {
 		ground(helper);
 		BlockPos relativeTarget = new BlockPos(4, 2, 4);
 		helper.setBlock(relativeTarget, Blocks.DIRT);
+		// El bloque de detrás no debe tocarse: el paso acaba justo al romper el primero
+		BlockPos behind = new BlockPos(5, 2, 4);
+		helper.setBlock(behind, Blocks.DIRT);
 		String name = "ActBreak";
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F,
-				once(blockStep("break", helper.absolutePos(relativeTarget))), npc -> {
+				once(lookAtBlockStep(helper.absolutePos(relativeTarget)), clickStep("attack", "until_broken")), npc -> {
 					SequenceRunner runner = manager(helper).runner(npc);
 					// Las estadísticas se guardan por jugador entre ejecuciones: se compara con el valor previo.
 					int minedBefore = npc.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.DIRT));
@@ -210,6 +220,8 @@ public class NpcActionsGameTest {
 						helper.assertTrue(helper.getBlockState(relativeTarget).isAir(),
 								"El bloque debe ser aire, es " + helper.getBlockState(relativeTarget));
 						int mined = npc.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.DIRT));
+						helper.assertTrue(helper.getBlockState(behind).is(Blocks.DIRT),
+								"El bloque de detrás debe seguir intacto, es " + helper.getBlockState(behind));
 						helper.assertTrue(mined == minedBefore + 1,
 								"La estadística de tierra picada debe subir 1, pasó de " + minedBefore + " a " + mined);
 						helper.assertTrue(runner.state() == NpcRunState.STOPPED,
@@ -224,8 +236,9 @@ public class NpcActionsGameTest {
 		ground(helper);
 		BlockPos relativeTarget = new BlockPos(4, 2, 4);
 		String name = "ActPlace";
+		// Para colocar se mira al bloque de apoyo (el suelo) y se usa, como un jugador
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F,
-				once(blockStep("place", helper.absolutePos(relativeTarget))), npc -> {
+				once(lookAtBlockStep(helper.absolutePos(relativeTarget.below())), clickStep("use", "once")), npc -> {
 					npc.getInventory().setSelectedSlot(0);
 					npc.getInventory().setItem(0, new ItemStack(Items.DIRT, 4));
 					SequenceRunner runner = manager(helper).runner(npc);

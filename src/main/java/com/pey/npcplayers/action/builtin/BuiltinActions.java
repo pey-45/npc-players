@@ -9,8 +9,8 @@ public final class BuiltinActions {
 	public static void registerAll() {
 		ActionRegistry.register(new MoveAction());
 		ActionRegistry.register(new LookAction());
+		ActionRegistry.register(new PoseAction());
 		ActionRegistry.register(new ClickAction());
-		ActionRegistry.register(new BlockAction());
 		ActionRegistry.register(new InventoryAction());
 		ActionRegistry.register(new WaitAction());
 		ActionRegistry.register(new ChatAction());
