@@ -22,6 +22,7 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarratedElementType;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.options.controls.KeyBindsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
@@ -31,6 +32,9 @@ import org.jspecify.annotations.Nullable;
 public final class ConfigScreen extends NpcScreen {
 	private static final List<String> COLORS = List.of(
 			"aqua", "green", "yellow", "gold", "light_purple", "gray", "blue", "white");
+	private static final int SWATCH_SIZE = 20;
+	private static final int SWATCH_GAP = 5;
+	private static final int INFO_GLASS = (UiColors.INFO_BG & 0x00FFFFFF) | 0xBF000000;
 
 	private final boolean isOp;
 	private @Nullable CycleButton<Boolean> nonOpsButton;
@@ -39,15 +43,41 @@ public final class ConfigScreen extends NpcScreen {
 	private @Nullable Button saveButton;
 	private final List<ColorSwatch> swatches = new java.util.ArrayList<>();
 	private int innerX;
-	private int topY;
-	private int swatchX;
-	private int swatchSize;
-	private int swatchStep;
+	private int editX;
+	private int permissionsLabelY;
+	private int nonOpsY;
+	private int permissionsSepY;
+	private int nameLabelY;
+	private int rowY;
+	private int prefixErrorY;
+	private int swatchY;
+	private int colorErrorY;
+	private int shortcutSepY;
+	private int shortcutLabelY;
+	private int shortcutButtonY;
+	private int noteY;
 
 	public ConfigScreen(Screen parent) {
-		super(Component.translatable("npcplayers.screen.config.title"), parent);
+		super(Component.translatable("npcplayers.screen.config.title_full"), parent);
 		NpcListData data = ClientNpcState.list();
 		this.isOp = data != null && data.isOp();
+	}
+
+	private void layout(UiLayout.Area area) {
+		int y = area.y();
+		this.innerX = area.x();
+		this.permissionsLabelY = y;
+		this.nonOpsY = y + 11;
+		this.permissionsSepY = this.nonOpsY + 20 + 4;
+		this.nameLabelY = this.permissionsSepY + 1 + 5;
+		this.rowY = this.nameLabelY + 9 + 4;
+		this.prefixErrorY = this.rowY + 21;
+		this.swatchY = this.prefixErrorY + 10;
+		this.colorErrorY = this.swatchY + 21;
+		this.shortcutSepY = this.colorErrorY + 9 + 2;
+		this.shortcutLabelY = this.shortcutSepY + 1 + 5;
+		this.shortcutButtonY = this.shortcutLabelY + 11;
+		this.noteY = this.shortcutButtonY + 23;
 	}
 
 	@Override
@@ -57,37 +87,34 @@ public final class ConfigScreen extends NpcScreen {
 				? new ConfigView(ModConfig.DEFAULT_NON_OPS_ALLOWED, ModConfig.DEFAULT_PREFIX, ModConfig.DEFAULT_COLOR)
 				: data.config();
 		this.selectedColor = config.color();
-		UiLayout.Area area = this.content(620);
-		int x = area.x() + 12;
-		int y = area.y() + 6;
-		int innerWidth = area.width() - 24;
-		this.innerX = x;
-		this.topY = y;
+		UiLayout.Area area = this.content(UiLayout.FORM_WIDTH);
+		this.layout(area);
+		int columnWidth = area.width();
 
-		this.nonOpsButton = CycleButton.booleanBuilder(Component.translatable("npcplayers.screen.config.nonops_yes"),
-				Component.translatable("npcplayers.screen.config.nonops_no"), config.nonOpsAllowed())
+		this.nonOpsButton = CycleButton.booleanBuilder(
+				Component.translatable("npcplayers.screen.config.nonops_all"),
+				Component.translatable("npcplayers.screen.config.nonops_ops"), config.nonOpsAllowed())
 				.displayOnlyValue()
-				.create(x, y + 24, Math.min(220, innerWidth), 20,
+				.create(this.innerX, this.nonOpsY, columnWidth, 20,
 						Component.translatable("npcplayers.screen.config.nonops"));
 		this.addRenderableWidget(this.nonOpsButton);
 
-		int prefixWidth = innerWidth < 400 ? 110 : 120;
-		this.prefixBox = new EditBox(this.font, x, y + 79, prefixWidth, 20,
-				Component.translatable("npcplayers.screen.config.prefix"));
+		Component prefixLabel = Component.translatable("npcplayers.screen.config.prefix");
+		int labelWidth = this.font.width(prefixLabel.getString().toUpperCase(Locale.ROOT));
+		this.editX = this.innerX + Math.max(40, labelWidth + 6);
+		this.prefixBox = new EditBox(this.font, this.editX, this.rowY, 75, 20, prefixLabel);
 		this.prefixBox.setMaxLength(16);
 		this.prefixBox.setValue(config.prefix());
 		this.addRenderableWidget(this.prefixBox);
 
-		this.swatchSize = innerWidth < 400 ? 18 : 20;
-		this.swatchStep = innerWidth < 400 ? 20 : 24;
-		this.swatchX = x + (innerWidth < 400 ? 120 : 160);
+		int totalWidth = COLORS.size() * SWATCH_SIZE + (COLORS.size() - 1) * SWATCH_GAP;
+		int nextSwatchX = this.innerX + Math.max(0, (columnWidth - totalWidth) / 2);
 		this.swatches.clear();
-		int nextSwatchX = this.swatchX;
 		for (String color : COLORS) {
-			ColorSwatch swatch = new ColorSwatch(nextSwatchX, y + 79, color, this.swatchSize);
+			ColorSwatch swatch = new ColorSwatch(nextSwatchX, this.swatchY, color, SWATCH_SIZE);
 			this.swatches.add(swatch);
 			this.addRenderableWidget(swatch);
-			nextSwatchX += this.swatchStep;
+			nextSwatchX += SWATCH_SIZE + SWATCH_GAP;
 		}
 
 		this.nonOpsButton.active = this.isOp;
@@ -96,14 +123,25 @@ public final class ConfigScreen extends NpcScreen {
 			swatch.active = this.isOp;
 		}
 
-		int footerY = UiLayout.footerY(this.height);
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
-				button -> this.goBack())
-				.bounds(area.right() - 246, footerY, 120, 20)
+		String key = NpcPlayersClient.openManagerKey() == null ? ""
+				: NpcPlayersClient.openManagerKey().getTranslatedKeyMessage().getString();
+		Button shortcutButton = this.addRenderableWidget(Button.builder(
+				Component.translatable("npcplayers.screen.config.open_manager", key),
+				button -> this.minecraft.gui.setScreen(new KeyBindsScreen(this, this.minecraft.options)))
+				.bounds(this.innerX, this.shortcutButtonY, columnWidth, 20)
 				.build());
+		shortcutButton.active = this.isOp;
+
+		int footerY = UiLayout.footerY(this.height);
+		int gap = 10;
+		int buttonWidth = UiLayout.buttonWidth(columnWidth, 2, gap);
 		this.saveButton = this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.save"),
 				button -> this.save())
-				.bounds(area.right() - 120, footerY, 120, 20)
+				.bounds(UiLayout.buttonX(this.innerX, columnWidth, 2, gap, 0), footerY, buttonWidth, 20)
+				.build());
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
+				button -> this.goBack())
+				.bounds(UiLayout.buttonX(this.innerX, columnWidth, 2, gap, 1), footerY, buttonWidth, 20)
 				.build());
 		this.saveButton.active = this.isOp;
 	}
@@ -133,68 +171,63 @@ public final class ConfigScreen extends NpcScreen {
 		return "prefix".equals(field) || "color".equals(field);
 	}
 
+	private void drawCenteredSection(GuiGraphicsExtractor graphics, Component text, int x, int width, int y) {
+		String upper = text.getString().toUpperCase(Locale.ROOT);
+		int labelX = x + Math.max(0, (width - this.font.width(upper)) / 2);
+		UiDraw.sectionLabel(graphics, this.font, text, labelX, y);
+	}
+
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area area = this.content(620);
-		UiDraw.panel(graphics, area.x(), area.y(), area.width(), area.height());
+		UiLayout.Area area = this.content(UiLayout.FORM_WIDTH);
+		this.layout(area);
 		super.extractRenderState(graphics, mouseX, mouseY, a);
 		this.drawHeader(graphics, this.title, null);
-		this.drawHeaderError(graphics, this.title, this.generalError, 620);
+		this.drawHeaderError(graphics, this.title, this.generalError, UiLayout.FORM_WIDTH);
 
 		int x = this.innerX;
-		int y = this.topY;
-		int innerWidth = area.width() - 24;
-		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.config.section.permissions"),
-				x, y);
-		graphics.text(this.font, Component.translatable("npcplayers.screen.config.nonops"), x, y + 12,
-				UiColors.TEXT);
-		graphics.fill(x, y + 50, x + innerWidth, y + 51, UiColors.PANEL_DARK);
+		int width = area.width();
+		this.drawCenteredSection(graphics, Component.translatable("npcplayers.screen.config.section.permissions"),
+				x, width, this.permissionsLabelY);
+		UiDraw.separator(graphics, x, this.permissionsSepY, width);
 
-		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.config.section.name"),
-				x, y + 56);
-		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.config.prefix"), x, y + 68);
-		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.config.color"),
-				this.swatchX, y + 68);
-		this.drawError(graphics, "prefix", x, y + 101);
+		this.drawCenteredSection(graphics, Component.translatable("npcplayers.screen.config.section.name"),
+				x, width, this.nameLabelY);
+		int textY = this.rowY + 6;
+		Component prefixLabel = Component.translatable("npcplayers.screen.config.prefix");
+		UiDraw.fieldLabel(graphics, this.font, prefixLabel, x, textY);
 
+		int willX = this.editX + 75 + 8;
+		Component willLook = Component.translatable("npcplayers.screen.config.will_look");
+		graphics.text(this.font, willLook, willX, textY, UiColors.TEXT_SECONDARY);
+		int previewX = willX + this.font.width(willLook) + 4;
 		String prefix = this.prefixBox == null ? ModConfig.DEFAULT_PREFIX : this.prefixBox.getValue();
 		ChatFormatting format = NpcScreenText.displayColor(this.selectedColor);
-		graphics.text(this.font, Component.translatable("npcplayers.screen.config.preview"), x, y + 112,
-				UiColors.TEXT_SECONDARY);
-		graphics.text(this.font, Component.literal(prefix + " ").withStyle(style -> style.withColor(format))
+		Component preview = Component.literal(prefix + " ").withStyle(style -> style.withColor(format))
 				.append(Component.translatable("npcplayers.screen.config.preview_name")
-						.withStyle(style -> style.withColor(format))),
-				x + 76, y + 112, UiColors.TEXT);
-		graphics.fill(x, y + 127, x + innerWidth, y + 128, UiColors.PANEL_DARK);
-
-		UiDraw.sectionLabel(graphics, this.font, Component.translatable("npcplayers.screen.config.section.shortcut"),
-				x, y + 128);
-		String key = NpcPlayersClient.openManagerKey() == null ? ""
-				: NpcPlayersClient.openManagerKey().getTranslatedKeyMessage().getString();
-		Component openLabel = Component.translatable("npcplayers.screen.config.open_manager_label");
-		graphics.text(this.font, openLabel, x, y + 140, UiColors.TEXT);
-		int keyX = x + this.font.width(openLabel) + 6;
-		graphics.fill(keyX, y + 138, keyX + this.font.width(key) + 10, y + 154, UiColors.INPUT_BG);
-		graphics.outline(keyX, y + 138, this.font.width(key) + 10, 16, UiColors.INPUT_BORDER);
-		graphics.text(this.font, key, keyX + 5, y + 142, UiColors.TEXT);
-
-		int hintY = y + 154;
-		int hintLines = Math.max(0, Math.min(3, (area.bottom() - hintY) / 9));
-		if (!this.isOp) {
-			int noticeHeight = Math.min(24, Math.max(14, area.bottom() - hintY));
-			int noticeY = Math.max(hintY, area.bottom() - noticeHeight);
-			UiDraw.notice(graphics, x, noticeY, innerWidth, noticeHeight, UiColors.INFO_BG, UiColors.INFO_BORDER);
-			UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.config.readonly"),
-					x + 8, noticeY + 3, innerWidth - 16, UiColors.INFO_TEXT,
-					Math.max(1, (noticeHeight - 4) / 9));
-		} else if (hintLines > 0) {
-			Component hint = Component.translatable("npcplayers.screen.config.shortcut_hint");
-			int fullLines = Math.max(1, UiDraw.wrappedHeight(this.font, hint, innerWidth) / 9);
-			if (hintLines >= fullLines) {
-				UiDraw.wrapped(graphics, this.font, hint, x, hintY, innerWidth, UiColors.TEXT_SECONDARY, hintLines);
-			}
+						.withStyle(style -> style.withColor(format)));
+		int available = area.right() - previewX;
+		if (available > 0) {
+			graphics.text(this.font, UiDraw.ellipsizeStyled(this.font, preview, available), previewX, textY,
+					UiColors.TEXT);
 		}
-		this.drawError(graphics, "color", this.swatchX, y + 101);
+		this.drawError(graphics, "prefix", x, this.prefixErrorY);
+		this.drawError(graphics, "color", x, this.colorErrorY);
+		UiDraw.separator(graphics, x, this.shortcutSepY, width);
+
+		this.drawCenteredSection(graphics, Component.translatable("npcplayers.screen.config.section.shortcut"),
+				x, width, this.shortcutLabelY);
+		if (this.isOp) {
+			graphics.centeredText(this.font, Component.translatable("npcplayers.screen.config.open_manager_note"),
+					x + width / 2, this.noteY, UiColors.TEXT_SECONDARY);
+		} else {
+			int noticeHeight = Math.min(18, Math.max(12, area.bottom() - this.noteY));
+			UiDraw.notice(graphics, x, this.noteY, width, noticeHeight, INFO_GLASS, UiColors.INFO_BORDER);
+			Component readonly = UiDraw.ellipsize(this.font,
+					Component.translatable("npcplayers.screen.config.readonly"), width - 16);
+			graphics.text(this.font, readonly, x + 8, this.noteY + Math.max(1, (noticeHeight - 9) / 2),
+					UiColors.INFO_TEXT);
+		}
 	}
 
 	private static ChatFormatting parseColor(String color) {

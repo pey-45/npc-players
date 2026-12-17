@@ -703,6 +703,12 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				return button;
 			}
 		}
+		// Los botones pueden llevar un símbolo delante o detrás («❚❚ Pausar», «Borrar…»)
+		for (GuiEventListener child : screen.children()) {
+			if (child instanceof Button button && button.getMessage().getString().contains(text)) {
+				return button;
+			}
+		}
 		return null;
 	}
 

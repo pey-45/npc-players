@@ -6,42 +6,56 @@ import com.pey.npcplayers.client.screen.ui.UiLayout;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 /** Aviso cuando el jugador no puede gestionar NPCs. */
 public final class NoPermissionScreen extends NpcScreen {
+	private int colX;
+	private int colWidth;
+	private int titleY;
+	private int messageY;
+	private int footerY;
+
 	public NoPermissionScreen() {
 		super(Component.translatable("npcplayers.screen.no_permission.title"), null);
 	}
 
 	@Override
-	protected int backgroundColor() {
-		return UiColors.DIALOG_BACKGROUND;
-	}
-
-	@Override
 	protected void build() {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 460, 190);
+		this.colWidth = Math.min(UiLayout.FORM_WIDTH, Math.max(0, this.width - 16));
+		this.colX = (this.width - this.colWidth) / 2;
+		Component message = Component.translatable("npcplayers.screen.no_permission.message");
+		int messageHeight = Math.min(5,
+				this.font.split(message, Math.max(1, this.colWidth)).size()) * 9;
+		int contentHeight = 9 + 6 + messageHeight + 14 + 20;
+		int y = Math.max(4, (this.height - contentHeight) / 2);
+		this.titleY = y;
+		y += 9 + 6;
+		this.messageY = y;
+		y += messageHeight;
+		this.footerY = y + 14;
+		int buttonWidth = Math.min(150, this.colWidth);
 		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
 				button -> this.onClose())
-				.bounds(panel.right() - 128, panel.y() + panel.height() - 28, 120, 20)
+				.bounds(this.colX, this.footerY, buttonWidth, 20)
 				.build());
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 460, 190);
-		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		int x = panel.x() + 16;
-		int y = panel.y() + 16;
-		// Icono de aviso del diseño.
-		graphics.fill(x + 8, y, x + 16, y + 2, UiColors.PAUSED);
-		graphics.fill(x + 6, y + 4, x + 8, y + 12, UiColors.PAUSED);
-		graphics.fill(x + 16, y + 4, x + 18, y + 12, UiColors.PAUSED);
-		graphics.fill(x + 4, y + 14, x + 20, y + 26, UiColors.PAUSED);
-		graphics.fill(x + 11, y + 17, x + 13, y + 23, UiColors.PANEL);
-		graphics.text(this.font, this.title, x + 28, y + 6, UiColors.TEXT);
-		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.no_permission.message"), x,
-				y + 38, panel.width() - 32, UiColors.TEXT_SUBTITLE, 4);
+		graphics.centeredText(this.font, UiDraw.ellipsize(this.font, this.title, this.colWidth), this.width / 2,
+				this.titleY, UiColors.TEXT);
+		Component message = Component.translatable("npcplayers.screen.no_permission.message");
+		int y = this.messageY;
+		int drawn = 0;
+		for (FormattedCharSequence line : this.font.split(message, Math.max(1, this.colWidth))) {
+			if (drawn >= 5) {
+				break;
+			}
+			graphics.centeredText(this.font, line, this.width / 2, y, UiColors.TEXT_SECONDARY);
+			y += 9;
+			drawn++;
+		}
 	}
 }

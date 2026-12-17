@@ -49,14 +49,15 @@ public abstract class NpcScreen extends Screen {
 		ClientNpcState.setListener(null);
 	}
 
+	/** En partida se ve el mundo desenfocado y algo oscurecido; fuera de ella, el fondo vanilla. */
 	@Override
 	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		graphics.fill(0, 0, this.width, this.height, this.backgroundColor());
-	}
-
-	/** Color de fondo; los diálogos usan el tono más oscuro del diseño. */
-	protected int backgroundColor() {
-		return UiColors.BACKGROUND;
+		if (this.minecraft.level == null) {
+			super.extractBackground(graphics, mouseX, mouseY, a);
+			return;
+		}
+		this.extractBlurredBackground(graphics);
+		graphics.fill(0, 0, this.width, this.height, UiColors.SCRIM);
 	}
 
 	protected UiLayout.Area content() {
@@ -67,28 +68,20 @@ public abstract class NpcScreen extends Screen {
 		return UiLayout.content(this.width, this.height, maxWidth);
 	}
 
+	/** Título centrado arriba, como en vanilla; el resumen sigue al título en gris. */
 	protected void drawHeader(GuiGraphicsExtractor graphics, Component title, @Nullable Component summary) {
-		UiLayout.Area area = this.content();
-		UiDraw.bigTitle(graphics, this.font, title, area.x(), 8, UiColors.TEXT);
-		if (summary != null) {
-			graphics.text(this.font, summary, area.right() - this.font.width(summary), 12, UiColors.TEXT_SECONDARY);
-		}
+		UiDraw.title(graphics, this.font, title, summary, this.width / 2, UiLayout.TITLE_Y);
 	}
 
-	/** Aviso de error en la cabecera, a la derecha del título y sin ocupar el formulario. */
+	/** Aviso de error centrado bajo el título, sin ocupar el formulario. */
 	protected void drawHeaderError(GuiGraphicsExtractor graphics, Component title, @Nullable Component error,
 			int maxWidth) {
 		if (error == null) {
 			return;
 		}
 		UiLayout.Area area = this.content(maxWidth);
-		int titleWidth = Math.round(this.font.width(title) * 1.5F);
-		int available = Math.max(0, area.width() - titleWidth - 10);
-		if (available <= 0) {
-			return;
-		}
-		Component message = UiDraw.ellipsize(this.font, error, available);
-		graphics.text(this.font, message, area.right() - this.font.width(message), 12, NpcScreenText.COLOR_ERROR);
+		Component message = UiDraw.ellipsize(this.font, error, area.width());
+		graphics.centeredText(this.font, message, this.width / 2, UiLayout.TITLE_Y + 12, NpcScreenText.COLOR_ERROR);
 	}
 
 	@Override

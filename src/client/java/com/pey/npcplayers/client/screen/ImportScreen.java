@@ -22,6 +22,9 @@ import org.jspecify.annotations.Nullable;
 
 /** Importar una plantilla de texto. */
 public final class ImportScreen extends NpcScreen {
+	private static final int OK_GLASS = (UiColors.OK_BG & 0x00FFFFFF) | 0xBF000000;
+	private static final int ERROR_GLASS = (UiColors.ERROR_BG & 0x00FFFFFF) | 0xBF000000;
+
 	private @Nullable MultiLineEditBox inputBox;
 	private @Nullable EditBox nameBox;
 	private @Nullable Button checkButton;
@@ -29,11 +32,13 @@ public final class ImportScreen extends NpcScreen {
 	private @Nullable ImportPreviewView preview;
 	private String checkedText = "";
 	private boolean checking;
-	private int panelY;
 	private int innerX;
 	private int innerWidth;
+	private int topY;
+	private int checkY;
 	private int nameY;
 	private int nameFieldY;
+	private int nameErrorY;
 	private int noticeY;
 	private int noticeHeight;
 	private @Nullable Component previewMessage;
@@ -45,44 +50,46 @@ public final class ImportScreen extends NpcScreen {
 	}
 
 	@Override
-	protected int backgroundColor() {
-		return UiColors.DIALOG_BACKGROUND;
-	}
-
-	@Override
 	protected void build() {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 500, 420);
-		this.panelY = panel.y();
-		this.innerX = panel.x() + 14;
-		this.innerWidth = panel.width() - 28;
+		UiLayout.Area area = this.content(UiLayout.WIDE_WIDTH);
+		this.innerX = area.x();
+		this.innerWidth = area.width();
+		int footerY = UiLayout.footerY(this.height);
 		this.inputBox = MultiLineEditBox.builder()
 				.setX(this.innerX)
-				.setY(this.panelY + 70)
+				.setY(area.y() + 36)
+				.setShowBackground(false)
+				.setTextColor(UiColors.TEXT)
 				.setPlaceholder(Component.translatable("npcplayers.screen.import.hint"))
 				.build(this.font, this.innerWidth, 76, Component.translatable("npcplayers.screen.import.title"));
 		this.inputBox.setValueListener(value -> this.updateButtons());
 		this.addRenderableWidget(this.inputBox);
 
+		int checkWidth = Math.max(80,
+				this.font.width(Component.translatable("npcplayers.screen.import.check")) + 24);
 		this.checkButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.import.check"), button -> this.check())
-				.bounds(this.innerX + this.innerWidth - 110, this.panelY + 38, 110, 20)
+				.bounds(this.innerX + this.innerWidth - checkWidth, area.y() + 12, checkWidth, 20)
 				.build());
 
-		int footerY = panel.y() + panel.height() - 28;
-		this.nameFieldY = footerY - 30;
-		this.nameBox = new EditBox(this.font, this.innerX, this.nameFieldY, Math.min(260, this.innerWidth), 20,
+		this.nameFieldY = footerY - 33;
+		this.nameBox = new EditBox(this.font, this.innerX, this.nameFieldY, this.innerWidth, 20,
 				Component.translatable("npcplayers.screen.import.name"));
 		this.nameBox.setMaxLength(NpcNames.MAX);
 		this.nameBox.setResponder(value -> this.updateButtons());
 		this.addRenderableWidget(this.nameBox);
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
-				button -> this.goBack())
-				.bounds(panel.right() - 268, footerY, 120, 20)
-				.build());
+
+		int gap = 10;
+		int buttonWidth = UiLayout.buttonWidth(this.innerWidth, 2, gap);
 		this.createButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.import.create"), button -> this.create())
-				.bounds(panel.right() - 140, footerY, 126, 20)
+				.bounds(UiLayout.buttonX(this.innerX, this.innerWidth, 2, gap, 0), footerY, buttonWidth, 20)
 				.build());
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
+				button -> this.goBack())
+				.bounds(UiLayout.buttonX(this.innerX, this.innerWidth, 2, gap, 1), footerY, buttonWidth, 20)
+				.build());
+		this.layout();
 		this.updateButtons();
 	}
 
@@ -174,10 +181,13 @@ public final class ImportScreen extends NpcScreen {
 
 	/** Reparte la altura: el texto ocupa lo que sobra y el nombre queda encima del pie. */
 	private void layout() {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 500, 420);
-		int footerY = panel.y() + panel.height() - 28;
-		this.nameFieldY = footerY - 30;
-		this.nameY = this.nameFieldY - 11;
+		UiLayout.Area area = this.content(UiLayout.WIDE_WIDTH);
+		int footerY = UiLayout.footerY(this.height);
+		this.topY = area.y();
+		this.checkY = this.topY + 12;
+		this.nameErrorY = footerY - 11;
+		this.nameFieldY = this.nameErrorY - 22;
+		this.nameY = this.nameFieldY - 12;
 		int noticeBottom = this.nameY - 4;
 
 		this.previewMessage = null;
@@ -210,7 +220,7 @@ public final class ImportScreen extends NpcScreen {
 		}
 		this.noticeY = noticeBottom - this.noticeHeight;
 
-		int inputY = this.panelY + 70;
+		int inputY = this.checkY + 24;
 		int inputBottom = (this.previewMessage != null ? this.noticeY : noticeBottom) - 4;
 		int inputHeight = Math.max(34, inputBottom - inputY);
 		if (this.inputBox != null) {
@@ -221,53 +231,55 @@ public final class ImportScreen extends NpcScreen {
 		}
 		if (this.nameBox != null) {
 			this.nameBox.setX(this.innerX);
-			this.nameBox.setWidth(Math.min(260, this.innerWidth));
+			this.nameBox.setWidth(this.innerWidth);
 			this.nameBox.setY(this.nameFieldY);
 		}
 		if (this.checkButton != null) {
-			this.checkButton.setX(this.innerX + this.innerWidth - 110);
-			this.checkButton.setY(this.panelY + 38);
+			this.checkButton.setX(this.innerX + this.innerWidth - this.checkButton.getWidth());
+			this.checkButton.setY(this.checkY);
 		}
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 500, 420);
 		this.layout();
-		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
+		UiLayout.Area area = this.content(UiLayout.WIDE_WIDTH);
+		if (this.inputBox != null) {
+			UiDraw.panel(graphics, this.inputBox.getX(), this.inputBox.getY(), this.inputBox.getWidth(),
+					this.inputBox.getHeight());
+			graphics.outline(this.inputBox.getX(), this.inputBox.getY(), this.inputBox.getWidth(),
+					this.inputBox.getHeight(), UiColors.INPUT_BORDER);
+		}
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.innerX, this.panelY + 8, UiColors.TEXT);
-		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.import.paste_hint"),
-				this.innerX, this.panelY + 22, this.innerWidth, UiColors.TEXT_SECONDARY, 2);
+		this.drawHeader(graphics, this.title, null);
+		this.drawHeaderError(graphics, this.title, this.generalError, UiLayout.WIDE_WIDTH);
+		Component pasteHint = Component.translatable("npcplayers.screen.import.paste_hint");
+		graphics.text(this.font, UiDraw.ellipsize(this.font, pasteHint, this.innerWidth), this.innerX, this.topY,
+				UiColors.TEXT_SECONDARY);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.import.paste_label"),
-				this.innerX, this.panelY + 42);
+				this.innerX, this.checkY + 6);
 
 		if (this.previewMessage != null) {
 			boolean ok = this.preview != null && this.preview.ok();
-			UiDraw.notice(graphics, this.innerX, this.noticeY, this.innerWidth, this.noticeHeight,
-					ok ? UiColors.OK_BG : this.checking ? UiColors.PANEL_DARK : UiColors.ERROR_BG,
-					ok ? UiColors.OK_BORDER : this.checking ? UiColors.BORDER : UiColors.ERROR_BORDER);
+			int background = ok ? OK_GLASS : this.checking ? UiColors.GLASS : ERROR_GLASS;
+			int border = ok ? UiColors.OK_BORDER : this.checking ? UiColors.INPUT_BORDER : UiColors.ERROR_BORDER;
+			int color = ok ? UiColors.OK_TEXT : this.checking ? UiColors.TEXT_SUBTITLE : UiColors.ERROR_TEXT;
+			UiDraw.notice(graphics, this.innerX, this.noticeY, this.innerWidth, this.noticeHeight, background, border);
 			int messageLines = Math.max(1, (this.noticeHeight - 12 - (this.previewWarn ? 9 : 0)) / 9);
 			UiDraw.wrapped(graphics, this.font, this.previewMessage, this.innerX + 8, this.noticeY + 7,
-					this.innerWidth - 16, ok ? UiColors.OK_TEXT : UiColors.ERROR_TEXT, messageLines);
+					this.innerWidth - 16, color, messageLines);
 			if (this.previewWarn && this.preview != null) {
-				graphics.text(this.font, Component.translatable("npcplayers.screen.import.unavailable."
+				Component warning = Component.translatable("npcplayers.screen.import.unavailable."
 						+ (this.preview.unavailableSteps().size() == 1 ? "one" : "many"),
-						this.preview.unavailableSteps().size()), this.innerX + 8,
-						this.noticeY + this.noticeHeight - 12, UiColors.WARN_TEXT);
+						this.preview.unavailableSteps().size());
+				graphics.text(this.font, UiDraw.ellipsize(this.font, warning, this.innerWidth - 16),
+						this.innerX + 8, this.noticeY + this.noticeHeight - 12, UiColors.WARN_TEXT);
 			}
 		}
 
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.import.name"), this.innerX,
 				this.nameY);
-		this.drawError(graphics, "name", this.innerX, this.nameFieldY + 22);
-		if (this.generalError != null) {
-			int titleWidth = this.font.width(this.title);
-			int available = Math.max(40, this.innerWidth - titleWidth - 12);
-			Component cut = UiDraw.ellipsize(this.font, this.generalError, available);
-			graphics.text(this.font, cut, this.innerX + this.innerWidth - this.font.width(cut), this.panelY + 8,
-					UiColors.ERROR_TEXT);
-		}
+		this.drawError(graphics, "name", this.innerX, this.nameErrorY);
 	}
 
 	private static @Nullable NpcDefinition parseDefinition(String json) {

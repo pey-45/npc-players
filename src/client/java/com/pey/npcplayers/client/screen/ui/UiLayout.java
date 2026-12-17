@@ -6,6 +6,11 @@ public final class UiLayout {
 	public static final int FOOTER_HEIGHT = 24;
 	public static final int GAP = 4;
 	public static final int PADDING = 8;
+	/** Y del título centrado y anchos de columna del estilo transparente. */
+	public static final int TITLE_Y = 6;
+	public static final int FORM_WIDTH = 310;
+	public static final int WIDE_WIDTH = 380;
+	public static final int LIST_WIDTH = 350;
 
 	private UiLayout() {
 	}

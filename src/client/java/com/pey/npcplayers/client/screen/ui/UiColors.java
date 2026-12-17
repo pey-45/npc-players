@@ -44,6 +44,15 @@ public final class UiColors {
 	public static final int OPTION_BG = 0xFF23262C;
 	public static final int OPTION_ON_BG = 0xFF2F3A4B;
 
+	// Estilo transparente: el mundo se ve detrás
+	public static final int SCRIM = 0x73000000;
+	public static final int GLASS = 0x73000000;
+	public static final int GLASS_ROW = 0x0AFFFFFF;
+	public static final int GLASS_ROW_SELECTED = 0x2E7AB8FF;
+	public static final int GLASS_ROW_SELECTED_BORDER = 0xFFFFFFFF;
+	public static final int SEPARATOR = 0x1FFFFFFF;
+	public static final int WARN_GLASS = 0xBF3A2F1C;
+
 	private UiColors() {
 	}
 }

@@ -415,5 +415,19 @@
   "npcplayers.param.wait.note": "20 ticks = 1 second.",
   "npcplayers.param.block.note": "The position must be within the NPC's reach.",
   "npcplayers.screen.params.no_preview": "Preview unavailable.",
-  "npcplayers.screen.config.nonops_yes": "Yes"
+  "npcplayers.screen.config.nonops_yes": "Yes",
+  "npcplayers.screen.edit.will_look": "Will look like",
+  "npcplayers.screen.edit.pitch_short": "Pitch",
+  "npcplayers.screen.spawn.saved.action": "At its saved position",
+  "npcplayers.screen.spawn.here.action": "Here, where I am",
+  "npcplayers.screen.config.title_full": "NPC Players settings",
+  "npcplayers.screen.config.nonops_all": "Use the mod: All players",
+  "npcplayers.screen.config.nonops_ops": "Use the mod: Operators only",
+  "npcplayers.screen.config.will_look": "Will look:",
+  "npcplayers.screen.config.open_manager": "Open the manager: %s",
+  "npcplayers.screen.config.open_manager_note": "It is per player.",
+  "npcplayers.screen.manager.summary_comma": "%1$s, %2$s",
+  "npcplayers.screen.manager.detail.loop": "Loop %1$s · repeats %2$s",
+  "npcplayers.screen.manager.kv.position": "Position",
+  "npcplayers.screen.sequence.add_after": "+ Add after %s"
 }

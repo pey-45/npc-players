@@ -19,11 +19,12 @@ public final class ExportScreen extends NpcScreen {
 	private @Nullable String requestId;
 	private String text = "";
 	private @Nullable Button copyButton;
-	private int panelY;
 	private int innerX;
 	private int innerWidth;
+	private int explainY;
 	private int textY;
 	private int textHeight;
+	private int statusY;
 
 	public ExportScreen(Screen parent, String name) {
 		super(Component.translatable("npcplayers.screen.export.title", name), parent);
@@ -31,17 +32,16 @@ public final class ExportScreen extends NpcScreen {
 	}
 
 	@Override
-	protected int backgroundColor() {
-		return UiColors.DIALOG_BACKGROUND;
-	}
-
-	@Override
 	protected void build() {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 600, 320);
-		this.panelY = panel.y();
-		this.innerX = panel.x() + 14;
-		this.innerWidth = panel.width() - 28;
-		this.textY = this.panelY + 56;
+		UiLayout.Area area = this.content(UiLayout.WIDE_WIDTH);
+		this.innerX = area.x();
+		this.innerWidth = area.width();
+		this.explainY = area.y();
+		this.textY = this.explainY + UiDraw.wrappedHeight(this.font,
+				Component.translatable("npcplayers.screen.export.explain"), this.innerWidth) + 6;
+		int footerY = UiLayout.footerY(this.height);
+		this.statusY = footerY - 12;
+		this.textHeight = Math.max(40, this.statusY - 4 - this.textY);
 		if (!this.requested) {
 			this.requested = true;
 			ClientNpcState.TemplateView cached = ClientNpcState.template();
@@ -53,18 +53,18 @@ public final class ExportScreen extends NpcScreen {
 				this.trackRequest(this.requestId);
 			}
 		}
-		int footerY = this.panelY + panel.height() - 28;
-		this.textHeight = Math.max(40, footerY - 22 - this.textY);
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
-				button -> this.goBack())
-				.bounds(panel.right() - 254, footerY, 120, 20)
-				.build());
+		int gap = 10;
+		int buttonWidth = UiLayout.buttonWidth(this.innerWidth, 2, gap);
 		Button copy = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.export.copy"), button -> this.copy())
-				.bounds(panel.right() - 128, footerY, 120, 20)
+				.bounds(UiLayout.buttonX(this.innerX, this.innerWidth, 2, gap, 0), footerY, buttonWidth, 20)
 				.build());
 		this.copyButton = copy;
 		copy.active = !this.text.isEmpty();
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.close"),
+				button -> this.goBack())
+				.bounds(UiLayout.buttonX(this.innerX, this.innerWidth, 2, gap, 1), footerY, buttonWidth, 20)
+				.build());
 	}
 
 	private void copy() {
@@ -93,15 +93,12 @@ public final class ExportScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 600, 320);
-		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
-		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.innerX, this.panelY + 12, UiColors.TEXT);
-		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.export.explain"),
-				this.innerX, this.panelY + 30, this.innerWidth, UiColors.TEXT_SUBTITLE, 3);
-		graphics.fill(this.innerX, this.textY, this.innerX + this.innerWidth, this.textY + this.textHeight,
-				UiColors.INPUT_BG);
+		UiDraw.panel(graphics, this.innerX, this.textY, this.innerWidth, this.textHeight);
 		graphics.outline(this.innerX, this.textY, this.innerWidth, this.textHeight, UiColors.INPUT_BORDER);
+		super.extractRenderState(graphics, mouseX, mouseY, a);
+		this.drawHeader(graphics, this.title, null);
+		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.export.explain"),
+				this.innerX, this.explainY, this.innerWidth, UiColors.TEXT_SUBTITLE, 3);
 		if (this.text.isEmpty()) {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.export.loading"), this.innerX + 8,
 					this.textY + 8, UiColors.TEXT_SECONDARY);
@@ -110,11 +107,12 @@ public final class ExportScreen extends NpcScreen {
 			UiDraw.wrapped(graphics, this.font, Component.literal(this.text), this.innerX + 8, this.textY + 8,
 					this.innerWidth - 16, UiColors.TEXT_SUBTITLE, lines);
 		}
-		int footerY = panel.y() + panel.height() - 28;
-		if (this.copied) {
+		if (this.generalError != null) {
+			graphics.text(this.font, UiDraw.ellipsize(this.font, this.generalError, this.innerWidth),
+					this.innerX, this.statusY, NpcScreenText.COLOR_ERROR);
+		} else if (this.copied) {
 			graphics.text(this.font, Component.translatable("npcplayers.screen.export.copied"), this.innerX,
-					footerY - 14, UiColors.RUNNING);
+					this.statusY, UiColors.RUNNING);
 		}
-		this.drawGeneralError(graphics, this.innerX, footerY - 14, this.innerWidth);
 	}
 }

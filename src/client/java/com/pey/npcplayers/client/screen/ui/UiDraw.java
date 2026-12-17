@@ -7,25 +7,42 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import org.jspecify.annotations.Nullable;
 
 /** Dibujo repetido de paneles, etiquetas y textos de las pantallas. */
 public final class UiDraw {
 	private UiDraw() {
 	}
 
-	/** Panel del diseño: relleno, borde de 1 px y bisel interior. */
+	/** Panel translúcido: un velo oscuro sin borde que deja ver el mundo. */
 	public static void panel(GuiGraphicsExtractor graphics, int x, int y, int width, int height) {
 		if (width <= 0 || height <= 0) {
 			return;
 		}
-		graphics.fill(x, y, x + width, y + height, UiColors.PANEL);
-		graphics.outline(x, y, width, height, UiColors.BORDER);
-		if (width > 2 && height > 2) {
-			graphics.fill(x + 1, y + 1, x + width - 1, y + 2, UiColors.BEVEL_LIGHT);
-			graphics.fill(x + 1, y + 1, x + 2, y + height - 1, UiColors.BEVEL_LIGHT);
-			graphics.fill(x + 1, y + height - 2, x + width - 1, y + height - 1, UiColors.BEVEL_DARK);
-			graphics.fill(x + width - 2, y + 1, x + width - 1, y + height - 1, UiColors.BEVEL_DARK);
+		graphics.fill(x, y, x + width, y + height, UiColors.GLASS);
+	}
+
+	/** Fila de lista translúcida; la seleccionada lleva tinte azul y borde blanco. */
+	public static void glassRow(GuiGraphicsExtractor graphics, int x, int y, int width, int height, boolean selected) {
+		graphics.fill(x, y, x + width, y + height, selected ? UiColors.GLASS_ROW_SELECTED : UiColors.GLASS_ROW);
+		if (selected) {
+			graphics.outline(x, y, width, height, UiColors.GLASS_ROW_SELECTED_BORDER);
 		}
+	}
+
+	/** Línea separadora horizontal de 1 px. */
+	public static void separator(GuiGraphicsExtractor graphics, int x, int y, int width) {
+		graphics.fill(x, y, x + width, y + 1, UiColors.SEPARATOR);
+	}
+
+	/** Título centrado a tamaño normal; el resumen opcional sigue en gris tras « · ». */
+	public static void title(GuiGraphicsExtractor graphics, Font font, Component title, @Nullable Component summary, int centerX,
+			int y) {
+		MutableComponent line = Component.empty().append(title.copy().withStyle(style -> style.withColor(UiColors.TEXT)));
+		if (summary != null) {
+			line.append(Component.literal(" · ").append(summary).withStyle(style -> style.withColor(UiColors.TEXT_SECONDARY)));
+		}
+		graphics.centeredText(font, line, centerX, y, UiColors.TEXT);
 	}
 
 	public static void row(GuiGraphicsExtractor graphics, int x, int y, int width, int height, int color) {

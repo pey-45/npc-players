@@ -18,9 +18,14 @@ public final class DuplicateScreen extends NpcScreen {
 	private final String sourceName;
 	private @Nullable EditBox nameBox;
 	private @Nullable Button confirmButton;
-	private int panelY;
-	private int innerX;
-	private int innerWidth;
+	private int colX;
+	private int colWidth;
+	private int titleY;
+	private int labelY;
+	private int boxY;
+	private int fieldErrorY;
+	private int generalErrorY;
+	private int footerY;
 
 	public DuplicateScreen(Screen parent, String sourceName) {
 		super(Component.translatable("npcplayers.screen.duplicate.title", sourceName), parent);
@@ -28,29 +33,37 @@ public final class DuplicateScreen extends NpcScreen {
 	}
 
 	@Override
-	protected int backgroundColor() {
-		return UiColors.DIALOG_BACKGROUND;
-	}
-
-	@Override
 	protected void build() {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 380, 210);
-		this.panelY = panel.y();
-		this.innerX = panel.x() + 14;
-		this.innerWidth = panel.width() - 28;
-		this.nameBox = new EditBox(this.font, this.innerX, this.panelY + 52, this.innerWidth, 20,
+		this.colWidth = Math.min(UiLayout.FORM_WIDTH, Math.max(0, this.width - 16));
+		this.colX = (this.width - this.colWidth) / 2;
+		int contentHeight = 9 + 10 + 9 + 4 + 20 + 2 + 9 + 1 + 9 + 12 + 20;
+		int y = Math.max(4, (this.height - contentHeight) / 2);
+		this.titleY = y;
+		y += 9 + 10;
+		this.labelY = y;
+		y += 9 + 4;
+		this.boxY = y;
+		y += 20 + 2;
+		this.fieldErrorY = y;
+		y += 9 + 1;
+		this.generalErrorY = y;
+		y += 9 + 12;
+		this.footerY = y;
+
+		this.nameBox = new EditBox(this.font, this.colX, this.boxY, this.colWidth, 20,
 				Component.translatable("npcplayers.screen.duplicate.name"));
 		this.nameBox.setMaxLength(NpcNames.MAX);
 		this.nameBox.setResponder(value -> this.updateConfirm());
 		this.addRenderableWidget(this.nameBox);
-		int footerY = panel.y() + panel.height() - 28;
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
-				button -> this.goBack())
-				.bounds(panel.right() - 254, footerY, 120, 20)
-				.build());
+
+		int buttonWidth = UiLayout.buttonWidth(this.colWidth, 2, 10);
 		this.confirmButton = this.addRenderableWidget(Button.builder(
 				Component.translatable("npcplayers.screen.duplicate.confirm"), button -> this.duplicate())
-				.bounds(panel.right() - 128, footerY, 120, 20)
+				.bounds(this.colX, this.footerY, buttonWidth, 20)
+				.build());
+		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.cancel"),
+				button -> this.goBack())
+				.bounds(this.colX + this.colWidth - buttonWidth, this.footerY, buttonWidth, 20)
 				.build());
 		this.updateConfirm();
 	}
@@ -91,13 +104,23 @@ public final class DuplicateScreen extends NpcScreen {
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		UiLayout.Area panel = UiLayout.dialog(this.width, this.height, 380, 210);
-		UiDraw.panel(graphics, panel.x(), panel.y(), panel.width(), panel.height());
 		super.extractRenderState(graphics, mouseX, mouseY, a);
-		graphics.text(this.font, this.title, this.innerX, this.panelY + 12, UiColors.TEXT);
+		graphics.centeredText(this.font, UiDraw.ellipsize(this.font, this.title, this.colWidth), this.width / 2,
+				this.titleY, UiColors.TEXT);
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.duplicate.name"),
-				this.innerX, this.panelY + 40);
-		this.drawError(graphics, "name", this.innerX, this.panelY + 76);
-		this.drawGeneralError(graphics, this.innerX, this.panelY + 92, this.innerWidth);
+				this.colX, this.labelY);
+		Component fieldError = this.fieldErrors.get("name");
+		if (fieldError != null) {
+			if (this.nameBox != null) {
+				graphics.outline(this.nameBox.getX() - 1, this.nameBox.getY() - 1, this.nameBox.getWidth() + 2,
+						this.nameBox.getHeight() + 2, UiColors.ERROR_BORDER);
+			}
+			graphics.text(this.font, UiDraw.ellipsize(this.font, fieldError, this.colWidth), this.colX,
+					this.fieldErrorY, NpcScreenText.COLOR_ERROR);
+		}
+		if (this.generalError != null) {
+			graphics.centeredText(this.font, UiDraw.ellipsize(this.font, this.generalError, this.colWidth),
+					this.width / 2, this.generalErrorY, NpcScreenText.COLOR_ERROR);
+		}
 	}
 }
