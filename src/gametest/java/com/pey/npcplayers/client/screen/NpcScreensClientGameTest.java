@@ -1170,14 +1170,16 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		context.waitTicks(3);
 		screenshot(context, "inventario-distancia");
 		verifyRemoteInventoryInput(context, singleplayer);
-		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
-		context.waitFor(client -> client.gui.screen() == null, 40);
+		verifyBackToManager(context, singleplayer);
 
 		singleplayer.getServer().runOnServer(server -> NpcInventoryMenu.open(realPlayer(server),
 				NpcManager.get(server).online("RealDos"), false));
 		context.waitFor(client -> client.gui.screen() instanceof NpcInventoryScreen screen && !screen.getMenu().isRemote(),
 				80);
 		context.waitTicks(3);
+		if (activeButton(context.computeOnClient(client -> client.gui.screen()), "npcplayers.common.back") != null) {
+			throw new AssertionError("Con clic derecho no debe haber «Volver»");
+		}
 		screenshot(context, "inventario-cerca");
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitFor(client -> client.gui.screen() == null, 40);
@@ -1195,6 +1197,41 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				realPlayer(server).getBoundingBox().inflate(8.0)).size() >= 4, 80);
 		context.runOnClient(client -> client.gui.setScreen(null));
 		LOGGER.info("Inventario: se abre a distancia y cerca, y al borrar el NPC suelta sus objetos");
+	}
+
+	/** Desde el Gestor, Esc y «Volver» regresan al mismo Gestor, que sigue recibiendo la lista. */
+	private void verifyBackToManager(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		for (boolean escape : new boolean[] {true, false}) {
+			if (escape) {
+				context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			} else {
+				clickButton(context, "npcplayers.common.back");
+			}
+			waitScreen(context, ManagerScreen.class);
+			context.waitTicks(5);
+			singleplayer.getServer().runOnServer(server -> {
+				ServerPlayer player = realPlayer(server);
+				if (player.containerMenu != player.inventoryMenu) {
+					throw new AssertionError("El servidor sigue con el inventario del NPC abierto");
+				}
+			});
+			// Un cambio posterior llega al Gestor: la secuencia se inicia y el botón pasa a «Pausar»
+			singleplayer.getServer().runOnServer(server -> NpcManager.get(server).startRun("RealDos", null));
+			context.waitFor(client -> activeButton(client.gui.screen(), "npcplayers.screen.manager.pause") != null, 80);
+			if (!"RealDos".equals(context.computeOnClient(client -> readField(client.gui.screen(), "selectedName")))) {
+				throw new AssertionError("Al volver se pierde el NPC elegido");
+			}
+			screenshot(context, escape ? "inventario-vuelta-esc" : "inventario-vuelta-boton");
+			singleplayer.getServer().runOnServer(server -> NpcManager.get(server).cancelRun("RealDos"));
+			context.waitFor(client -> activeButton(client.gui.screen(), "npcplayers.screen.manager.start") != null, 80);
+			if (escape) {
+				clickManagerButton(context, "npcplayers.screen.manager.inventory");
+				waitScreen(context, NpcInventoryScreen.class);
+			}
+		}
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		context.waitFor(client -> client.gui.screen() == null, 40);
+		LOGGER.info("Inventario: Esc y «Volver» regresan al Gestor");
 	}
 
 	/** Clics, Mayús + clic, arrastre, Q, números, F y rueda reales: nada cambia, y la información se ve. */

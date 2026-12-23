@@ -1,8 +1,10 @@
 package com.pey.npcplayers.client.screen;
 
+import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.menu.NpcInventoryMenu;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
@@ -10,6 +12,7 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +22,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.entity.Pose;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 /** Inventario de un NPC con aspecto del inventario de jugador, sin mesa de crafteo. */
 public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInventoryMenu> {
@@ -32,11 +36,16 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	private static final int TEXT_AREA_X = 98;
 	private static final int TEXT_AREA_WIDTH = 72;
 
+	/** Gestor desde el que se abrió; null si fue con clic derecho sobre el NPC. */
+	private final @Nullable ManagerScreen manager;
+
 	public NpcInventoryScreen(NpcInventoryMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title, 176,
 				menu.isRemote() ? NpcInventoryMenu.REMOTE_IMAGE_HEIGHT : NpcInventoryMenu.NEAR_IMAGE_HEIGHT);
 		// La etiqueta del inventario del jugador va encima de sus ranuras, en la parte inferior.
 		this.inventoryLabelY = NpcInventoryMenu.VIEWER_TOP + 3;
+		this.manager = menu.isRemote() && Minecraft.getInstance().gui.screen() instanceof ManagerScreen screen
+				? screen : null;
 	}
 
 	@Override
@@ -44,6 +53,27 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 		super.init();
 		// En ventanas muy bajas la parte superior no debe salirse por encima de la pantalla.
 		this.topPos = Math.max(0, this.topPos);
+		if (this.manager != null) {
+			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.back"),
+					button -> this.onClose())
+					.bounds(this.leftPos, this.topPos + this.imageHeight + 6, this.imageWidth, 20)
+					.build());
+		}
+	}
+
+	/** Abierto desde el Gestor, «Volver» y Esc regresan a él; con clic derecho se sale al juego. */
+	@Override
+	public void onClose() {
+		if (this.manager == null) {
+			super.onClose();
+			return;
+		}
+		// Como LocalPlayer.closeContainer, pero sin pasar por el juego, que recentraría el ratón
+		this.minecraft.player.connection.send(new ServerboundContainerClosePacket(this.menu.containerId));
+		this.minecraft.player.containerMenu = this.minecraft.player.inventoryMenu;
+		this.minecraft.gui.setScreen(this.manager);
+		// Vuelve a recibir la lista, que se dejó al abrir el inventario
+		ClientNet.openManager();
 	}
 
 	@Override
