@@ -97,6 +97,12 @@ public final class NpcScreenText {
 				: Component.translatable(repeatSummaryKey(repeat));
 	}
 
+	/** Repetición tal como llega en el resumen de la red. */
+	public static Component repeatText(String repeat, int times) {
+		return "times".equals(repeat) ? count(times, "npcplayers.common.times")
+				: Component.translatable(repeatSummaryKey(repeat));
+	}
+
 	/** Texto con número y variantes .one/.many («1 paso» / «N pasos»). */
 	public static Component count(int amount, String keyBase) {
 		return Component.translatable(keyBase + (amount == 1 ? ".one" : ".many"), amount);

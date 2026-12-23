@@ -8,7 +8,6 @@ import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcNames;
 import com.pey.npcplayers.model.SavedPosition;
-import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.store.NpcJson;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,7 +32,6 @@ public final class NpcEditScreen extends NpcScreen {
 	private static final String DEFAULT_DIMENSION = "minecraft:overworld";
 	private static final int FIELD_HEIGHT = 20;
 	private static final int FIELD_GAP = 5;
-	private static final int SEQUENCE_BUTTON_WIDTH = 115;
 
 	private final @Nullable NpcDefinition initial;
 	private @Nullable NpcDefinition draft;
@@ -63,8 +61,6 @@ public final class NpcEditScreen extends NpcScreen {
 	private int angleFieldY;
 	private int coordinateErrorY;
 	private int dimensionY;
-	private int separatorY;
-	private int sequenceY;
 	private int mouseX;
 	private int mouseY;
 
@@ -90,7 +86,7 @@ public final class NpcEditScreen extends NpcScreen {
 		this.innerX = area.x();
 		this.innerWidth = area.width();
 		this.computeLayout(area.y(), 0);
-		if (this.sequenceY + FIELD_HEIGHT > UiLayout.footerY(this.height) - 4) {
+		if (this.dimensionY + FIELD_HEIGHT > UiLayout.footerY(this.height) - 4) {
 			this.computeLayout(area.y(), 2);
 		}
 
@@ -137,12 +133,6 @@ public final class NpcEditScreen extends NpcScreen {
 						FIELD_HEIGHT)
 				.build());
 
-		this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.screen.edit.edit_sequence"),
-				button -> this.openSequence())
-				.bounds(this.innerX + this.innerWidth - SEQUENCE_BUTTON_WIDTH, this.sequenceY,
-						SEQUENCE_BUTTON_WIDTH, FIELD_HEIGHT)
-				.build());
-
 		int footerY = UiLayout.footerY(this.height);
 		this.saveButton = this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.save"),
 				button -> this.save())
@@ -158,7 +148,7 @@ public final class NpcEditScreen extends NpcScreen {
 
 	/**
 	 * Filas compactas: etiqueta 9 + hueco 2 + campo 20, con una línea reservada de 11 bajo Nombre y Posición.
-	 * En ventanas bajas (squeeze 2) se recortan los huecos entre filas para que la secuencia no pise el pie.
+	 * En ventanas bajas (squeeze 2) se recortan los huecos entre filas para no pisar el pie.
 	 */
 	private void computeLayout(int topY, int squeeze) {
 		this.nameLabelY = topY;
@@ -170,8 +160,6 @@ public final class NpcEditScreen extends NpcScreen {
 		this.angleFieldY = this.angleLabelY + 11;
 		this.coordinateErrorY = this.angleFieldY + FIELD_HEIGHT + 2;
 		this.dimensionY = this.coordinateErrorY + 11 + 1 - squeeze / 2;
-		this.separatorY = this.dimensionY + FIELD_HEIGHT + 8 - squeeze * 2;
-		this.sequenceY = this.separatorY + 1 + 6 - squeeze * 2;
 	}
 
 	/** Inicio de la columna index de una fila con count columnas iguales. */
@@ -204,7 +192,7 @@ public final class NpcEditScreen extends NpcScreen {
 	}
 
 	private NpcDefinition defaultDefinition() {
-		return new NpcDefinition("", this.defaultPosition(), Sequence.empty(), null);
+		return new NpcDefinition("", this.defaultPosition(), List.of(), "", null);
 	}
 
 	/** Posición del jugador truncada a bloque entero, sin giro ni inclinación. */
@@ -267,37 +255,6 @@ public final class NpcEditScreen extends NpcScreen {
 			this.dimensionButton.setValue(dimension);
 		}
 		this.updateSaveState();
-	}
-
-	private void openSequence() {
-		this.syncDraft();
-		if (this.draft == null) {
-			return;
-		}
-		NpcDefinition current = this.draft;
-		this.minecraft.gui.setScreen(new SequenceEditorScreen(this, current, null,
-				sequence -> this.draft = current.withSequence(sequence)));
-	}
-
-	private void syncDraft() {
-		if (this.draft == null) {
-			return;
-		}
-		String name = this.nameBox == null ? this.draft.name() : this.nameBox.getValue().trim();
-		SavedPosition old = this.draft.position() == null ? this.defaultPosition() : this.draft.position();
-		Double x = this.read(this.xBox, this.fallbackX());
-		Double y = this.read(this.yBox, this.fallbackY());
-		Double z = this.read(this.zBox, this.fallbackZ());
-		Double yaw = this.read(this.yawBox, this.fallbackYaw());
-		Double pitch = this.read(this.pitchBox, this.fallbackPitch());
-		SavedPosition position = new SavedPosition(
-				x == null ? old.x() : x,
-				y == null ? old.y() : y,
-				z == null ? old.z() : z,
-				yaw == null ? old.yaw() : yaw.floatValue(),
-				pitch == null ? old.pitch() : pitch.floatValue(),
-				this.dimensionButton == null ? old.dimension() : this.dimensionButton.getValue());
-		this.draft = this.draft.withName(name).withPosition(position);
 	}
 
 	private void updateSaveState() {
@@ -369,9 +326,9 @@ public final class NpcEditScreen extends NpcScreen {
 			return;
 		}
 		String dimension = this.dimensionButton == null ? DEFAULT_DIMENSION : this.dimensionButton.getValue();
-		Sequence sequence = this.draft == null ? Sequence.empty() : this.draft.sequence();
+		// Las secuencias las conserva el servidor
 		NpcDefinition definition = new NpcDefinition(name,
-				new SavedPosition(x, y, z, yaw.floatValue(), pitch.floatValue(), dimension), sequence, null);
+				new SavedPosition(x, y, z, yaw.floatValue(), pitch.floatValue(), dimension), List.of(), "", null);
 		this.draft = definition;
 		this.trackRequest(ClientNet.saveNpc(this.creating ? null : this.originalName(), NpcJson.toJson(definition).toString()));
 	}
@@ -594,27 +551,6 @@ public final class NpcEditScreen extends NpcScreen {
 		}
 	}
 
-	/** Fila de secuencia: resumen a la izquierda y botón para abrir el editor a la derecha. */
-	private void drawSequenceRow(GuiGraphicsExtractor graphics) {
-		Sequence sequence = this.draft == null ? Sequence.empty() : this.draft.sequence();
-		int textWidth = Math.max(1, this.innerWidth - SEQUENCE_BUTTON_WIDTH - 8);
-		int textY = this.sequenceY + 5;
-		if (sequence.steps().isEmpty()) {
-			graphics.text(this.font,
-					UiDraw.ellipsize(this.font, Component.translatable("npcplayers.screen.edit.no_steps"), textWidth),
-					this.innerX, textY, UiColors.TEXT);
-			return;
-		}
-		Component label = Component.translatable("npcplayers.screen.edit.sequence_label");
-		graphics.text(this.font, label, this.innerX, textY, UiColors.TEXT_SECONDARY);
-		int valueX = this.innerX + this.font.width(label) + 4;
-		Component value = Component.translatable("npcplayers.screen.manager.detail.sequence_value",
-				NpcScreenText.count(sequence.steps().size(), "npcplayers.common.steps"),
-				NpcScreenText.repeatSummary(sequence.repeat(), sequence.times()));
-		graphics.text(this.font, UiDraw.ellipsize(this.font, value, Math.max(1, textWidth - (valueX - this.innerX))),
-				valueX, textY, UiColors.TEXT);
-	}
-
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
 		this.mouseX = mouseX;
@@ -639,9 +575,6 @@ public final class NpcEditScreen extends NpcScreen {
 		UiDraw.fieldLabel(graphics, this.font, Component.translatable("npcplayers.screen.edit.pitch"),
 				this.columnX(1, 2), this.angleLabelY);
 		this.drawPositionErrors(graphics);
-
-		UiDraw.separator(graphics, this.innerX, this.separatorY, this.innerWidth);
-		this.drawSequenceRow(graphics);
 	}
 
 	private String prefixFromState() {

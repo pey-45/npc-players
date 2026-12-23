@@ -36,7 +36,7 @@ class NpcValidatorTest {
 	}
 
 	private static NpcDefinition validDefinition() {
-		return new NpcDefinition("Granjero", position(), new Sequence(RepeatMode.ONCE, 1, validSteps()), null);
+		return new NpcDefinition("Granjero", position(), new Sequence("Secuencia 1", RepeatMode.ONCE, 1, validSteps()), null);
 	}
 
 	private static boolean has(List<FieldError> errors, String field, String key) {
@@ -92,28 +92,28 @@ class NpcValidatorTest {
 	@Test
 	void validatesTimes() {
 		NpcDefinition def = validDefinition().withSequence(
-				new Sequence(RepeatMode.TIMES, 0, validSteps()));
+				new Sequence("Secuencia 1", RepeatMode.TIMES, 0, validSteps()));
 		assertTrue(has(NpcValidator.validate(def), "times", "npcplayers.error.times"));
 
 		NpcDefinition onceZero = validDefinition().withSequence(
-				new Sequence(RepeatMode.ONCE, 0, validSteps()));
+				new Sequence("Secuencia 1", RepeatMode.ONCE, 0, validSteps()));
 		assertFalse(has(NpcValidator.validate(onceZero), "times", "npcplayers.error.times"));
 	}
 
 	@Test
 	void validatesSteps() {
 		// Una acción desconocida no es un error: queda como paso «no disponible» y el runner se pausa en él.
-		NpcDefinition unknown = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, List.of(
+		NpcDefinition unknown = validDefinition().withSequence(new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(
 				new Step(Identifier.fromNamespaceAndPath("othermod", "desconocida"), new JsonObject()))));
 		assertFalse(has(NpcValidator.validate(unknown), "step.0", "npcplayers.error.unknown_action"));
 
-		NpcDefinition nullAction = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, List.of(
+		NpcDefinition nullAction = validDefinition().withSequence(new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(
 				new Step(null, new JsonObject()))));
 		assertTrue(has(NpcValidator.validate(nullAction), "step.0", "npcplayers.error.unknown_action"));
 
 		JsonObject waitParams = new WaitAction().defaultParams();
 		waitParams.addProperty("ticks", 0);
-		NpcDefinition invalidStep = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, List.of(
+		NpcDefinition invalidStep = validDefinition().withSequence(new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(
 				new Step(new MoveAction().id(), new MoveAction().defaultParams()),
 				new Step(new WaitAction().id(), waitParams))));
 		assertTrue(has(NpcValidator.validate(invalidStep), "step.1", "npcplayers.error.wait.ticks"));
@@ -124,7 +124,7 @@ class NpcValidatorTest {
 		List<Step> steps = new ArrayList<>();
 		steps.add(new Step(new MoveAction().id(), new JsonObject()));
 		steps.add(new Step(new WaitAction().id(), new JsonObject()));
-		NpcDefinition def = validDefinition().withSequence(new Sequence(RepeatMode.ONCE, 1, steps));
+		NpcDefinition def = validDefinition().withSequence(new Sequence("Secuencia 1", RepeatMode.ONCE, 1, steps));
 		assertTrue(NpcValidator.validate(def).isEmpty());
 	}
 }

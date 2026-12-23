@@ -38,6 +38,7 @@ import org.slf4j.LoggerFactory;
 /** Manejadores C2S en el servidor y lógica reutilizable sin red para las pruebas. */
 public final class ServerNetHandlers {
 	private static final Logger LOGGER = LoggerFactory.getLogger("npcplayers");
+	private static final int MAX_ERRORS = 32;
 
 	private ServerNetHandlers() {
 	}
@@ -96,7 +97,28 @@ public final class ServerNetHandlers {
 			}
 			LOGGER.debug("Control «{}» sobre «{}» pedido por {}", payload.op(), payload.name(),
 					player.getPlainTextName());
-			runChange(player, payload.requestId(), control(manager(player), payload.name(), payload.op()));
+			runChange(player, payload.requestId(),
+					control(manager(player), payload.name(), payload.op(), payload.sequence()));
+		});
+		ServerPlayNetworking.registerGlobalReceiver(SequenceOpC2S.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (requireUse(player, payload.requestId())) {
+				runChange(player, payload.requestId(), sequenceOp(manager(player), payload.npc(), payload.op(),
+						payload.sequence(), payload.arg()));
+			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(SaveSequenceC2S.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (requireUse(player, payload.requestId())) {
+				runChange(player, payload.requestId(), saveSequence(manager(player), payload.npc(), payload.sequence(),
+						payload.sequenceJson()));
+			}
+		});
+		ServerPlayNetworking.registerGlobalReceiver(RequestSequenceC2S.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (requireUse(player, payload.requestId())) {
+				requestSequence(player, payload.requestId(), payload.npc(), payload.sequence());
+			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(OpenInventoryC2S.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
@@ -115,7 +137,8 @@ public final class ServerNetHandlers {
 		ServerPlayNetworking.registerGlobalReceiver(ImportPreviewC2S.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();
 			if (requireUse(player, payload.requestId())) {
-				send(player, new ImportPreviewS2C(importPreviewJson(payload.text())));
+				String json = importPreviewJson(payload.text());
+				sendLarge(player, payload.requestId(), new ImportPreviewS2C(json), json);
 			}
 		});
 		ServerPlayNetworking.registerGlobalReceiver(ImportC2S.TYPE, (payload, context) -> {
@@ -182,7 +205,21 @@ public final class ServerNetHandlers {
 			sendResult(player, requestId, error("npcplayers.error.npc_not_found"));
 			return;
 		}
-		send(player, new NpcDetailS2C(definitionJson, unavailableStepsJson(manager, name)));
+		send(player, new NpcDetailS2C(definitionJson));
+	}
+
+	private static void requestSequence(ServerPlayer player, String requestId, String npc, String sequence) {
+		NpcManager manager = manager(player);
+		NpcDefinition definition = manager.store().get(npc);
+		String json = sequenceJson(manager, npc, sequence);
+		if (definition == null || json == null) {
+			sendResult(player, requestId, error(definition == null
+					? "npcplayers.error.npc_not_found" : "npcplayers.error.sequence.not_found"));
+			return;
+		}
+		String unavailable = unavailableStepsJson(manager, npc, sequence);
+		sendLarge(player, requestId, new SequenceS2C(requestId, definition.name(), json, unavailable), json,
+				unavailable);
 	}
 
 	private static void export(ServerPlayer player, String requestId, String name) {
@@ -191,7 +228,8 @@ public final class ServerNetHandlers {
 			sendResult(player, requestId, error("npcplayers.error.npc_not_found"));
 			return;
 		}
-		send(player, new TemplateS2C(definition.name(), TemplateCodec.encode(definition)));
+		String template = TemplateCodec.encode(definition);
+		sendLarge(player, requestId, new TemplateS2C(definition.name(), template), template);
 	}
 
 	private static void runChange(ServerPlayer player, String requestId, List<FieldError> errors) {
@@ -254,10 +292,12 @@ public final class ServerNetHandlers {
 			}
 		}
 
-		NpcDefinition definition = new NpcDefinition(parsed.name(), parsed.position(), parsed.sequence(),
+		// Las secuencias no se guardan por aquí: se conservan las que ya tenga y se ignoran las que lleguen
+		NpcDefinition definition = new NpcDefinition(parsed.name(), parsed.position(),
+				existing != null ? existing.sequences() : List.of(), existing != null ? existing.selected() : "",
 				existing != null ? existing.owner() : owner);
 		List<FieldError> errors = new ArrayList<>(manager.validateOnServer(
-				existing == null ? null : existing.name(), definition));
+				existing == null ? null : existing.name(), definition.withSequences(List.of(), "")));
 		if (!errors.isEmpty()) {
 			return errors;
 		}
@@ -288,6 +328,11 @@ public final class ServerNetHandlers {
 	}
 
 	public static List<FieldError> control(NpcManager manager, String name, String op) {
+		return control(manager, name, op, "");
+	}
+
+	/** {@code sequence} solo lo usa «start»; vacío es la elegida. */
+	public static List<FieldError> control(NpcManager manager, String name, String op, String sequence) {
 		String failure;
 		switch (op) {
 			case "start" -> {
@@ -295,20 +340,60 @@ public final class ServerNetHandlers {
 				if (definition == null) {
 					return error("npcplayers.error.npc_not_found");
 				}
+				// Se comprueba antes para no hacer aparecer al NPC si la secuencia no se puede iniciar
+				String invalid = manager.checkStart(definition.name(), sequence);
+				if (invalid != null) {
+					return error(invalid);
+				}
 				if (manager.online(definition.name()) == null) {
 					SpawnResult spawned = manager.spawn(definition.name(), null);
 					if (!spawned.success()) {
 						return error(spawned.errorKey());
 					}
 				}
-				failure = manager.startRun(definition.name());
+				failure = manager.startRun(definition.name(), sequence);
 			}
 			case "pause" -> failure = manager.pauseRun(name);
 			case "resume" -> failure = manager.resumeRun(name);
+			case "skip" -> failure = manager.skipRun(name);
 			case "cancel" -> failure = manager.cancelRun(name);
 			default -> failure = "npcplayers.error.control";
 		}
 		return failure == null ? List.of() : error(failure);
+	}
+
+	/** Crear, renombrar, duplicar, borrar o elegir; {@code arg} es el nombre nuevo al renombrar o duplicar. */
+	public static List<FieldError> sequenceOp(NpcManager manager, String npc, String op, String sequence, String arg) {
+		String failure = switch (op) {
+			case "create" -> manager.createSequence(npc, sequence);
+			case "rename" -> manager.renameSequence(npc, sequence, arg);
+			case "duplicate" -> manager.duplicateSequence(npc, sequence, arg);
+			case "delete" -> manager.deleteSequence(npc, sequence);
+			case "select" -> manager.selectSequence(npc, sequence);
+			default -> "npcplayers.error.control";
+		};
+		if (failure == null) {
+			return List.of();
+		}
+		// Los errores de nombre van al campo del nombre
+		return failure.startsWith("npcplayers.error.sequence.name_")
+				? List.of(new FieldError("name", failure)) : error(failure);
+	}
+
+	public static List<FieldError> saveSequence(NpcManager manager, String npc, String sequence, String sequenceJson) {
+		Sequence content;
+		try {
+			JsonElement root = JsonParser.parseString(sequenceJson);
+			// Sin lista de pasos no se guarda nada: borraría los que hay
+			if (!root.isJsonObject() || root.getAsJsonObject().get("steps") == null
+					|| !root.getAsJsonObject().get("steps").isJsonArray()) {
+				return error("npcplayers.error.json");
+			}
+			content = NpcJson.sequenceFromJson(root.getAsJsonObject());
+		} catch (RuntimeException e) {
+			return error("npcplayers.error.json");
+		}
+		return manager.saveSequence(npc, sequence, content);
 	}
 
 	public static List<FieldError> openInventory(NpcManager manager, ServerPlayer player, String name) {
@@ -331,7 +416,8 @@ public final class ServerNetHandlers {
 		if ((newName == null || newName.isBlank()) && manager.store().contains(source.name())) {
 			return error("npcplayers.error.name_already_exists");
 		}
-		NpcDefinition definition = new NpcDefinition(finalName, source.position(), source.sequence(), owner);
+		NpcDefinition definition = new NpcDefinition(finalName, source.position(), source.sequences(), source.selected(),
+				owner);
 		List<FieldError> errors = new ArrayList<>(manager.validateOnServer(null, definition));
 		if (!errors.isEmpty()) {
 			return errors;
@@ -345,8 +431,8 @@ public final class ServerNetHandlers {
 		if (source == null) {
 			return error("npcplayers.error.npc_not_found");
 		}
-		Sequence sequence = source.sequence() == null ? Sequence.empty() : source.sequence().copy();
-		NpcDefinition copy = new NpcDefinition(newName, source.position(), sequence, source.owner());
+		NpcDefinition copy = new NpcDefinition(newName, source.position(), source.sequences(), source.selected(),
+				source.owner());
 		List<FieldError> errors = new ArrayList<>(manager.validateOnServer(null, copy));
 		if (!errors.isEmpty()) {
 			return errors;
@@ -414,8 +500,12 @@ public final class ServerNetHandlers {
 		for (NpcDefinition definition : manager.store().all()) {
 			NpcPlayer npc = manager.online(definition.name());
 			SequenceRunner runner = npc == null ? null : manager.runner(npc);
-			Sequence sequence = definition.sequence() == null ? Sequence.empty() : definition.sequence();
 			boolean active = runner != null && runner.state() != NpcRunState.STOPPED;
+			// El progreso se calcula con la secuencia que se ejecuta y, si no hay, con la elegida
+			Sequence sequence = active ? runner.sequence() : definition.selectedSequence();
+			if (sequence == null) {
+				sequence = Sequence.empty();
+			}
 
 			JsonObject entry = new JsonObject();
 			entry.addProperty("name", definition.name());
@@ -423,7 +513,7 @@ public final class ServerNetHandlers {
 			entry.addProperty("state", (runner == null ? NpcRunState.STOPPED : runner.state())
 					.name().toLowerCase(Locale.ROOT));
 			entry.addProperty("stepIndex", active ? runner.stepIndex() : 0);
-			entry.addProperty("stepCount", active ? runner.stepCount() : sequence.steps().size());
+			entry.addProperty("stepCount", sequence.steps().size());
 			entry.addProperty("loop", runner == null ? 0 : runner.loop());
 			entry.addProperty("repeat", sequence.repeat().name().toLowerCase(Locale.ROOT));
 			entry.addProperty("times", sequence.times());
@@ -431,6 +521,18 @@ public final class ServerNetHandlers {
 			entry.add("position", positionJson(definition.position()));
 			entry.addProperty("stepSummary", stepSummary(sequence, runner));
 			entry.addProperty("occupiedSlots", occupiedSlots(npc));
+			JsonArray sequences = new JsonArray();
+			for (Sequence item : definition.sequences()) {
+				JsonObject itemJson = new JsonObject();
+				itemJson.addProperty("name", item.name());
+				itemJson.addProperty("stepCount", item.steps().size());
+				itemJson.addProperty("repeat", item.repeat().name().toLowerCase(Locale.ROOT));
+				itemJson.addProperty("times", item.times());
+				sequences.add(itemJson);
+			}
+			entry.add("sequences", sequences);
+			entry.addProperty("selected", definition.selected());
+			entry.addProperty("running", runner == null ? "" : runner.sequenceName());
 			npcs.add(entry);
 		}
 		root.add("npcs", npcs);
@@ -439,18 +541,33 @@ public final class ServerNetHandlers {
 
 	public static @Nullable String detailJson(NpcManager manager, String name) {
 		NpcDefinition definition = manager.store().get(name);
-		return definition == null ? null : NpcJson.toJson(definition).toString();
+		// El editor de NPC solo necesita nombre y posición
+		return definition == null ? null : NpcJson.toJson(definition.withSequences(List.of(), "")).toString();
 	}
 
-	public static String unavailableStepsJson(NpcManager manager, String name) {
+	/** JSON de una secuencia (vacío = la elegida), o null si no existe. */
+	public static @Nullable String sequenceJson(NpcManager manager, String npc, String sequence) {
+		Sequence found = findSequence(manager, npc, sequence);
+		return found == null ? null : NpcJson.sequenceToJson(found).toString();
+	}
+
+	public static String unavailableStepsJson(NpcManager manager, String npc, String sequence) {
 		JsonArray array = new JsonArray();
-		NpcDefinition definition = manager.store().get(name);
-		if (definition != null) {
-			for (int index : TemplateCodec.unavailableSteps(definition)) {
+		Sequence found = findSequence(manager, npc, sequence);
+		if (found != null) {
+			for (int index : TemplateCodec.unavailableSteps(found)) {
 				array.add(index);
 			}
 		}
 		return array.toString();
+	}
+
+	private static @Nullable Sequence findSequence(NpcManager manager, String npc, String sequence) {
+		NpcDefinition definition = manager.store().get(npc);
+		if (definition == null) {
+			return null;
+		}
+		return sequence.isBlank() ? definition.selectedSequence() : definition.find(sequence);
 	}
 
 	public static String importPreviewJson(String text) {
@@ -459,21 +576,18 @@ public final class ServerNetHandlers {
 		root.addProperty("ok", decoded.ok());
 		root.addProperty("errorKey", decoded.ok() ? "" : decoded.errorKey());
 		root.addProperty("suggestedName", decoded.ok() ? decoded.def().name() : "");
-		JsonArray unavailable = new JsonArray();
 		if (decoded.ok()) {
 			root.add("definition", NpcJson.toJson(decoded.def()));
-			for (int index : TemplateCodec.unavailableSteps(decoded.def())) {
-				unavailable.add(index);
-			}
 		}
-		root.add("unavailableSteps", unavailable);
+		root.addProperty("unavailableSteps", decoded.ok() ? TemplateCodec.unavailableStepCount(decoded.def()) : 0);
 		return root.toString();
 	}
 
 	/** Lista de errores a JSON: cada entrada es {field, key, args}. */
 	public static String errorsJson(List<FieldError> errors) {
 		JsonArray array = new JsonArray();
-		for (FieldError error : errors) {
+		// Solo los primeros: una secuencia enorme con todos los pasos mal no debe pasarse del tope de la cadena
+		for (FieldError error : errors.subList(0, Math.min(errors.size(), MAX_ERRORS))) {
 			JsonObject entry = new JsonObject();
 			entry.addProperty("field", error.field());
 			entry.addProperty("key", error.key());
@@ -549,6 +663,16 @@ public final class ServerNetHandlers {
 	static void send(ServerPlayer player, CustomPacketPayload payload) {
 		if (ServerPlayNetworking.canSend(player, payload.type())) {
 			ServerPlayNetworking.send(player, payload);
+		}
+	}
+
+	/** Envía una respuesta que puede ser grande; si supera el tope se contesta con un error en su lugar. */
+	private static void sendLarge(ServerPlayer player, String requestId, CustomPacketPayload payload,
+			String... largeFields) {
+		if (NpcNetwork.fits(largeFields)) {
+			send(player, payload);
+		} else {
+			sendResult(player, requestId, error("npcplayers.error.too_large"));
 		}
 	}
 

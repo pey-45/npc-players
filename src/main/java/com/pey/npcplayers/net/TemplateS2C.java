@@ -13,12 +13,12 @@ public record TemplateS2C(String name, String text) implements CustomPacketPaylo
 			CustomPacketPayload.codec(TemplateS2C::write, TemplateS2C::new);
 
 	private TemplateS2C(FriendlyByteBuf input) {
-		this(input.readUtf(NpcNetwork.MAX_STRING), input.readUtf(NpcNetwork.MAX_STRING));
+		this(input.readUtf(NpcNetwork.MAX_STRING), input.readUtf(NpcNetwork.MAX_LARGE));
 	}
 
 	private void write(FriendlyByteBuf output) {
 		output.writeUtf(this.name, NpcNetwork.MAX_STRING);
-		output.writeUtf(this.text, NpcNetwork.MAX_STRING);
+		output.writeUtf(this.text, NpcNetwork.MAX_LARGE);
 	}
 
 	@Override

@@ -245,7 +245,8 @@ public final class NpcManager {
 		return this.runners.get(npc.getUUID());
 	}
 
-	public @Nullable String startRun(String name) {
+	/** Inicia la secuencia indicada, o la elegida si es null o vacía. Iniciar no cambia la elegida. */
+	public @Nullable String startRun(String name, @Nullable String sequenceName) {
 		NpcDefinition definition = this.store.get(name);
 		if (definition == null) {
 			return "npcplayers.error.npc_not_found";
@@ -254,11 +255,174 @@ public final class NpcManager {
 		if (npc == null) {
 			return "npcplayers.error.npc_not_online";
 		}
-		SequenceRunner runner = runnerFor(npc);
-		if (runner.state() == NpcRunState.RUNNING) {
-			return "npcplayers.error.run.already_running";
+		String invalid = checkStart(definition.name(), sequenceName);
+		if (invalid != null) {
+			return invalid;
 		}
-		return runner.start(definition.sequence() == null ? Sequence.empty() : definition.sequence());
+		return runnerFor(npc).start(sequenceToStart(definition, sequenceName));
+	}
+
+	/** Motivo por el que no se puede iniciar esa secuencia (null = la elegida), esté o no conectado el NPC. */
+	public @Nullable String checkStart(String name, @Nullable String sequenceName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		if (definition.sequences().isEmpty()) {
+			return "npcplayers.error.sequence.none";
+		}
+		Sequence sequence = sequenceToStart(definition, sequenceName);
+		if (sequence == null) {
+			return "npcplayers.error.sequence.not_found";
+		}
+		SequenceRunner runner = runner(definition.name());
+		if (runner != null && runner.state() != NpcRunState.STOPPED) {
+			if (!runner.sequenceName().equalsIgnoreCase(sequence.name())) {
+				return "npcplayers.error.run.other_active";
+			}
+			if (runner.state() == NpcRunState.RUNNING) {
+				return "npcplayers.error.run.already_running";
+			}
+		}
+		return null;
+	}
+
+	private static @Nullable Sequence sequenceToStart(NpcDefinition definition, @Nullable String sequenceName) {
+		return sequenceName == null || sequenceName.isBlank()
+				? definition.selectedSequence() : definition.find(sequenceName);
+	}
+
+	/** Estado de esa secuencia: STOPPED si no es la que está en marcha o en pausa. */
+	public NpcRunState sequenceState(String name, String sequenceName) {
+		SequenceRunner runner = runner(name);
+		return runner != null && runner.sequenceName().equalsIgnoreCase(sequenceName)
+				? runner.state() : NpcRunState.STOPPED;
+	}
+
+	// --- Secuencias -------------------------------------------------------------
+
+	public @Nullable String createSequence(String name, String sequenceName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		String clean = sequenceName.strip();
+		String invalid = NpcValidator.sequenceNameError(clean, definition.sequences());
+		if (invalid != null) {
+			return invalid;
+		}
+		List<Sequence> list = new ArrayList<>(definition.sequences());
+		list.add(Sequence.empty(clean));
+		put(definition.withSequences(list, definition.selected()));
+		return null;
+	}
+
+	public @Nullable String renameSequence(String name, String sequenceName, String newName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		Sequence sequence = definition.find(sequenceName);
+		if (sequence == null) {
+			return "npcplayers.error.sequence.not_found";
+		}
+		if (sequenceState(definition.name(), sequence.name()) != NpcRunState.STOPPED) {
+			return "npcplayers.error.sequence.in_use";
+		}
+		String clean = newName.strip();
+		List<Sequence> list = new ArrayList<>(definition.sequences());
+		int index = list.indexOf(sequence);
+		list.remove(index);
+		String invalid = NpcValidator.sequenceNameError(clean, list);
+		if (invalid != null) {
+			return invalid;
+		}
+		list.add(index, sequence.withName(clean));
+		String selected = definition.selected().equals(sequence.name()) ? clean : definition.selected();
+		put(definition.withSequences(list, selected));
+		return null;
+	}
+
+	/** La copia queda detrás de la original; sin nombre nuevo recibe uno libre a partir del suyo. */
+	public @Nullable String duplicateSequence(String name, String sequenceName, @Nullable String newName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		Sequence sequence = definition.find(sequenceName);
+		if (sequence == null) {
+			return "npcplayers.error.sequence.not_found";
+		}
+		String clean = newName == null || newName.isBlank()
+				? NpcValidator.freeSequenceName(sequence.name(), definition.sequences()) : newName.strip();
+		String invalid = NpcValidator.sequenceNameError(clean, definition.sequences());
+		if (invalid != null) {
+			return invalid;
+		}
+		List<Sequence> list = new ArrayList<>(definition.sequences());
+		list.add(list.indexOf(sequence) + 1, sequence.copy().withName(clean));
+		put(definition.withSequences(list, definition.selected()));
+		return null;
+	}
+
+	/** Si se borra la elegida, pasa a serlo la primera que quede. */
+	public @Nullable String deleteSequence(String name, String sequenceName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		Sequence sequence = definition.find(sequenceName);
+		if (sequence == null) {
+			return "npcplayers.error.sequence.not_found";
+		}
+		if (sequenceState(definition.name(), sequence.name()) != NpcRunState.STOPPED) {
+			return "npcplayers.error.sequence.in_use";
+		}
+		List<Sequence> list = new ArrayList<>(definition.sequences());
+		list.remove(sequence);
+		put(definition.withSequences(list, definition.selected()));
+		return null;
+	}
+
+	public @Nullable String selectSequence(String name, String sequenceName) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return "npcplayers.error.npc_not_found";
+		}
+		if (definition.find(sequenceName) == null) {
+			return "npcplayers.error.sequence.not_found";
+		}
+		put(definition.withSequences(definition.sequences(), sequenceName));
+		return null;
+	}
+
+	/**
+	 * Guarda los pasos y la repetición de una secuencia existente (el nombre de {@code content} se ignora). No toca
+	 * nada más del NPC. En pausa se admite: el cambio se aplica la próxima vez que se inicie.
+	 */
+	public List<FieldError> saveSequence(String name, String sequenceName, Sequence content) {
+		NpcDefinition definition = this.store.get(name);
+		if (definition == null) {
+			return List.of(new FieldError("", "npcplayers.error.npc_not_found"));
+		}
+		Sequence sequence = definition.find(sequenceName);
+		if (sequence == null) {
+			return List.of(new FieldError("", "npcplayers.error.sequence.not_found"));
+		}
+		if (sequenceState(definition.name(), sequence.name()) == NpcRunState.RUNNING) {
+			return List.of(new FieldError("sequence", "npcplayers.error.run.pause_first"));
+		}
+		Sequence updated = content.withName(sequence.name());
+		List<FieldError> errors = NpcValidator.validateSequence(updated);
+		if (errors.isEmpty()) {
+			put(definition.withSequence(updated));
+		}
+		return errors;
+	}
+
+	private void put(NpcDefinition definition) {
+		this.store.put(definition);
+		saveStore();
 	}
 
 	public @Nullable String pauseRun(String name) {
@@ -275,6 +439,14 @@ public final class NpcManager {
 			return "npcplayers.error.npc_not_online";
 		}
 		return runnerFor(npc).resume() ? null : "npcplayers.error.run.not_paused";
+	}
+
+	public @Nullable String skipRun(String name) {
+		NpcPlayer npc = online(name);
+		if (npc == null) {
+			return "npcplayers.error.npc_not_online";
+		}
+		return runnerFor(npc).skip() ? null : "npcplayers.error.run.not_active";
 	}
 
 	public @Nullable String cancelRun(String name) {
@@ -312,7 +484,10 @@ public final class NpcManager {
 		if (old == null) {
 			return "npcplayers.error.npc_not_found";
 		}
-		List<FieldError> errors = validateOnServer(old.name(), definition);
+		// Las secuencias sin cambios no se vuelven a validar: un paso defectuoso no impide mover o renombrar
+		List<Sequence> changed = new ArrayList<>(definition.sequences());
+		changed.removeAll(old.sequences());
+		List<FieldError> errors = validateOnServer(old.name(), definition.withSequences(changed, definition.selected()));
 		if (!errors.isEmpty()) {
 			return errors.get(0).key();
 		}

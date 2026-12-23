@@ -13,12 +13,12 @@ public record ImportPreviewC2S(String requestId, String text) implements CustomP
 			CustomPacketPayload.codec(ImportPreviewC2S::write, ImportPreviewC2S::new);
 
 	private ImportPreviewC2S(FriendlyByteBuf input) {
-		this(input.readUtf(NpcNetwork.MAX_STRING), input.readUtf(NpcNetwork.MAX_STRING));
+		this(input.readUtf(NpcNetwork.MAX_STRING), input.readUtf(NpcNetwork.MAX_LARGE));
 	}
 
 	private void write(FriendlyByteBuf output) {
 		output.writeUtf(this.requestId, NpcNetwork.MAX_STRING);
-		output.writeUtf(this.text, NpcNetwork.MAX_STRING);
+		output.writeUtf(this.text, NpcNetwork.MAX_LARGE);
 	}
 
 	@Override

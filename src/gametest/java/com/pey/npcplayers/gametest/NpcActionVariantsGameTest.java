@@ -82,7 +82,7 @@ public class NpcActionVariantsGameTest {
 	}
 
 	private static Sequence once(Step... steps) {
-		return new Sequence(RepeatMode.ONCE, 1, List.of(steps));
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(steps));
 	}
 
 	private static Step moveBlocksStep(String direction, double blocks, String gait, boolean jump) {
@@ -245,7 +245,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, start, -90.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(horizontalDistance(npc, targetX, targetZ) <= 0.5,
@@ -268,7 +268,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, start, -90.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				if (npc.isSprinting()) {
 					sawSprint[0] = true;
@@ -295,7 +295,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, start, -90.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				if (npc.isShiftKeyDown() || npc.isCrouching()) {
 					sawSneak[0] = true;
@@ -320,7 +320,7 @@ public class NpcActionVariantsGameTest {
 			double startY = npc.getY();
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				if (npc.getY() > startY + 0.4) {
 					rose[0] = true;
@@ -344,7 +344,7 @@ public class NpcActionVariantsGameTest {
 			double targetZ = npc.getZ();
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(horizontalDistance(npc, targetX, targetZ) <= 0.5,
@@ -368,7 +368,7 @@ public class NpcActionVariantsGameTest {
 			double targetZ = npc.getZ() - 2.0;
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(horizontalDistance(npc, targetX, targetZ) <= 0.5,
@@ -389,7 +389,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(3, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(Math.abs(Mth.wrapDegrees(npc.getYRot() + 90.0F)) < 0.5F,
@@ -413,7 +413,7 @@ public class NpcActionVariantsGameTest {
 			double startZ = npc.getZ();
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				if (npc.isShiftKeyDown()) {
 					sawSneak[0] = true;
@@ -438,7 +438,7 @@ public class NpcActionVariantsGameTest {
 			double startY = npc.getY();
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				if (npc.getY() > startY + 0.4) {
 					rose[0] = true;
@@ -469,7 +469,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, start, -90.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				boolean arrived = horizontalDistance(npc, targetX, targetZ) <= 0.5;
@@ -488,7 +488,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(Math.abs(npc.getYRot() - 90.0F) <= 1.0F,
@@ -511,7 +511,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				double angle = angleTo(npc.getEyePosition(), Vec3.atCenterOf(absoluteBlock), npc.getViewVector(1.0F));
@@ -531,7 +531,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				double angle = angleTo(npc.getEyePosition(), cow.getEyePosition(), npc.getViewVector(1.0F));
@@ -550,7 +550,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(20, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
 				helper.assertTrue("npcplayers.error.run.no_entity".equals(runner.error()),
@@ -570,7 +570,7 @@ public class NpcActionVariantsGameTest {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
 			int dealtBefore = npc.getStats().getValue(Stats.CUSTOM.get(Stats.DAMAGE_DEALT));
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(cow.getHealth() < cow.getMaxHealth(),
@@ -593,7 +593,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			float[] lastHealth = {cow.getHealth()};
 			int[] hits = {0};
 			helper.succeedWhen(() -> {
@@ -621,7 +621,7 @@ public class NpcActionVariantsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(helper.getBlockState(relativeLever).getValue(LeverBlock.POWERED),
@@ -641,7 +641,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(0, new ItemStack(Items.SNOWBALL, 16));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getItem(0).getCount() < 16,
@@ -661,7 +661,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 3));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getItemInHand(InteractionHand.MAIN_HAND).isEmpty(),
@@ -685,7 +685,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getItem(0).getCount() == 4,
@@ -708,7 +708,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 5));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getItem(0).isEmpty(),
@@ -730,7 +730,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(9, new ItemStack(Items.IRON_HELMET));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET),
@@ -752,7 +752,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(39, new ItemStack(Items.IRON_HELMET));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.HEAD).isEmpty(),
@@ -774,7 +774,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(9, new ItemStack(Items.IRON_SWORD));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(20, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
 				helper.assertTrue("npcplayers.error.run.slot_rejects".equals(runner.error()),
@@ -798,7 +798,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(10, new ItemStack(Items.SHIELD));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
@@ -819,7 +819,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setSelectedSlot(0);
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(20, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
 				helper.assertTrue("npcplayers.error.run.slot_empty".equals(runner.error()),
@@ -840,7 +840,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(4, new ItemStack(Items.BREAD, 2));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getSelectedSlot() == 4,
@@ -865,7 +865,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(10, new ItemStack(Items.BREAD, 3));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getSelectedSlot() == 0,
@@ -891,7 +891,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(0, new ItemStack(Items.STONE, 2));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(20, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
 				helper.assertTrue("npcplayers.error.run.item_not_found".equals(runner.error()),
@@ -912,7 +912,7 @@ public class NpcActionVariantsGameTest {
 			npc.getInventory().setItem(9, new ItemStack(Items.STONE, 1));
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				assertFinished(helper, runner);
 				helper.assertTrue(npc.getInventory().getItem(9).isEmpty(),
@@ -928,11 +928,11 @@ public class NpcActionVariantsGameTest {
 	public void repeatForeverKeepsRunning(GameTestHelper helper) {
 		ground(helper);
 		String name = "VarForever";
-		Sequence sequence = new Sequence(RepeatMode.FOREVER, 1, List.of(waitStep(5)));
+		Sequence sequence = new Sequence("Secuencia 1", RepeatMode.FOREVER, 1, List.of(waitStep(5)));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(100, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.RUNNING,
 						"Debe seguir en marcha, estado " + runner.state());

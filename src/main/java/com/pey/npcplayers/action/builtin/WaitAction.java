@@ -20,17 +20,21 @@ public final class WaitAction implements NpcAction {
 	@Override
 	public JsonObject defaultParams() {
 		JsonObject params = new JsonObject();
+		params.addProperty("unlimited", false);
 		params.addProperty("ticks", 20);
 		return params;
 	}
 
 	@Override
 	public List<ParamField> fields() {
-		return List.of(ParamField.integer("ticks"));
+		return List.of(ParamField.bool("unlimited"), ParamField.integer("ticks").showIf("unlimited", "false"));
 	}
 
 	@Override
 	public Component describe(JsonObject params) {
+		if (Params.getBool(params, "unlimited", false)) {
+			return Component.translatable("npcplayers.step.wait_unlimited");
+		}
 		int ticks = Params.getInt(params, "ticks", 20);
 		return Component.translatable("npcplayers.step.wait",
 				String.format(Locale.ROOT, "%.1f", ticks / 20.0));
@@ -38,8 +42,8 @@ public final class WaitAction implements NpcAction {
 
 	@Override
 	public @Nullable String validate(JsonObject params) {
-		int ticks = Params.getInt(params, "ticks", 20);
-		return ticks < 1 || ticks > 72000 ? "npcplayers.error.wait.ticks" : null;
+		boolean invalid = !Params.getBool(params, "unlimited", false) && Params.getInt(params, "ticks", 20) < 1;
+		return invalid ? "npcplayers.error.wait.ticks" : null;
 	}
 
 	@Override
@@ -48,6 +52,8 @@ public final class WaitAction implements NpcAction {
 
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
-		return ctx.ticksInStep() >= Params.getInt(params, "ticks", 20) ? StepResult.DONE : StepResult.RUNNING;
+		boolean done = !Params.getBool(params, "unlimited", false)
+				&& ctx.ticksInStep() >= Params.getInt(params, "ticks", 20);
+		return done ? StepResult.DONE : StepResult.RUNNING;
 	}
 }

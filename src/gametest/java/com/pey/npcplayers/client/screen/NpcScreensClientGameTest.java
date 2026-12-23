@@ -5,11 +5,13 @@ import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.action.NpcAction;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pey.npcplayers.client.NpcPlayersClient;
+import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.ConfigView;
 import com.pey.npcplayers.client.net.ClientNpcState.ImportPreviewView;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcListData;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcSummary;
+import com.pey.npcplayers.client.net.ClientNpcState.SequenceSummary;
 import com.pey.npcplayers.client.net.ClientNpcState.TemplateView;
 import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.NpcDefinition;
@@ -18,6 +20,7 @@ import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.model.SavedPosition;
 import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.model.Step;
+import com.pey.npcplayers.net.NpcNetwork;
 import com.pey.npcplayers.net.ServerNetHandlers;
 import com.pey.npcplayers.menu.NpcInventoryMenu;
 import com.pey.npcplayers.npc.NpcManager;
@@ -40,6 +43,8 @@ import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.ContainerObjectSelectionList;
@@ -66,12 +71,15 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	private static final String LONG_NAME = "GranjeroDelValle";
 	private static final java.nio.file.Path SCREENSHOT_DIR = FabricLoader.getInstance().getGameDir().toAbsolutePath()
 			.getParent().getParent().resolve("screenshots").resolve("client");
+	private static final List<SequenceSummary> SEQUENCES =
+			List.of(new SequenceSummary("Secuencia 1", 8, "forever", 1));
 	private static final String[] MANAGER_BUTTONS = {
 			"npcplayers.screen.manager.spawn",
 			"npcplayers.screen.manager.despawn",
 			"npcplayers.screen.manager.start",
 			"npcplayers.screen.manager.pause",
 			"npcplayers.screen.manager.resume",
+			"npcplayers.screen.manager.skip",
 			"npcplayers.screen.manager.cancel_run.short",
 			"npcplayers.screen.manager.edit",
 			"npcplayers.screen.manager.sequence",
@@ -95,18 +103,21 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			context.waitFor(client -> client.player != null);
 			singleplayer.getServer().waitFor(server -> !server.isCurrentlySaving());
 			context.waitTicks(20);
-			context.runOnClient(client -> {
-				client.options.languageCode = "es_es";
-				client.getLanguageManager().setSelected("es_es");
-				client.reloadResourcePacks();
-			});
-			context.waitTicks(140);
+			setLanguage(context, "es_es");
 
 			// Capturas de diseño en los tres tamaños habituales.
 			applySize(context, 960, 720, 3, 320, 240, "-320");
 			applySize(context, 1920, 1012, 4, 480, 253, "-480");
 			applySize(context, 2048, 1096, 4, 512, 274, "-512");
+			applySize(context, 960, 720, 3, 320, 240, "-320");
+			captureSequences(context, "-320");
+			applySize(context, 1281, 720, 3, 427, 240, "-427");
+			captureSequences(context, "-427");
+			applySize(context, 1920, 1080, 3, 640, 360, "-640");
+			captureSequences(context, "-640");
 			verifyListNameUsesFullWidth(context);
+			verifyUnlimitedCheckbox(context);
+			captureEnglish(context);
 
 			// El gestor real del informe: ventana grande con escala automática (compacto).
 			captureManagerAtAutoSize(context, 1862, 1387, 372, 277, "-1862");
@@ -124,9 +135,91 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			verifyNewNpcStaysSelected(context);
 			verifyManagerErrorPriority(context);
 			verifyRealFlow(context, singleplayer);
+			verifySequenceNetwork(context, singleplayer);
+			verifySequenceScreens(context, singleplayer);
 			verifyRebindedKey(context);
 			verifyInventoryAndDelete(context, singleplayer);
 		}
+	}
+
+	private static void setLanguage(ClientGameTestContext context, String language) {
+		context.runOnClient(client -> {
+			client.options.languageCode = language;
+			client.getLanguageManager().setSelected(language);
+			client.reloadResourcePacks();
+		});
+		context.waitTicks(140);
+	}
+
+	/** En inglés a 320x240: gestor, secuencia en marcha y formularios con «Sin límite», sin textos recortados. */
+	private void captureEnglish(ClientGameTestContext context) {
+		setLanguage(context, "en_us");
+		applyClickSize(context, 960, 720, 3, "-320-en");
+		loadState(5, true);
+		capture(context, "gestor-320-en", ManagerScreen::new);
+		assertButtonTextsFit(context);
+		loadStatePausedFirst();
+		capture(context, "gestor-pausa-320-en", ManagerScreen::new);
+		assertButtonTextsFit(context);
+		loadState(5, true);
+		capture(context, "secuencia-en-marcha-320-en",
+				() -> new SequenceEditorScreen(null, "Granjero", definition().selectedSequence(), granjeroSummary(13)));
+		assertButtonTextsFit(context);
+		captureParams(context, "parametros-mover-ticks-320-en", "move", moveTicksParams(false));
+		captureParams(context, "parametros-click-sin-limite-320-en", "click", unlimitedClickParams());
+		captureSequences(context, "-320-en");
+		setLanguage(context, "es_es");
+	}
+
+	private void captureParams(ClientGameTestContext context, String name, String actionPath, JsonObject params) {
+		capture(context, name, () -> new StepParamsScreen(null, action(actionPath), params, result -> {
+		}, 2));
+	}
+
+	/** Ningún botón propio de la pantalla actual necesita desplazar su texto. */
+	private static void assertButtonTextsFit(ClientGameTestContext context) {
+		context.runOnClient(client -> {
+			for (GuiEventListener child : client.gui.screen().children()) {
+				if (child instanceof Button button && button.visible
+						&& client.font.width(button.getMessage()) > button.getWidth() - 4) {
+					throw new AssertionError("Texto recortado en «" + button.getMessage().getString() + "»: "
+							+ client.font.width(button.getMessage()) + " px en " + button.getWidth());
+				}
+			}
+		});
+	}
+
+	/** Marcar «Sin límite» con el ratón oculta solo el campo de ticks; nada más cambia de sitio. */
+	private void verifyUnlimitedCheckbox(ClientGameTestContext context) {
+		applyClickSize(context, 960, 720, 3, "-320");
+		context.setScreen(() -> new StepParamsScreen(null, action("click"), clickParams(), result -> {
+		}, 3));
+		context.waitTicks(2);
+		AbstractWidget checkbox = paramWidget(context, "unlimited");
+		AbstractWidget duration = paramWidget(context, "durationTicks");
+		AbstractWidget interval = paramWidget(context, "interval");
+		ScreenRectangle box = checkbox.getRectangle();
+		ScreenRectangle below = interval.getRectangle();
+		if (!duration.visible || box.top() != duration.getRectangle().top()) {
+			throw new AssertionError("La casilla debe estar en la fila de la duración");
+		}
+		for (boolean marked : new boolean[] {true, false}) {
+			// El cuadro de la casilla está a la izquierda
+			clickLogical(context, box.left() + 8, box.top() + box.height() / 2.0);
+			context.waitTicks(2);
+			if (((Checkbox) checkbox).selected() != marked || duration.visible == marked) {
+				throw new AssertionError("La casilla «Sin límite» no oculta o muestra la duración");
+			}
+			if (!checkbox.getRectangle().equals(box) || !interval.getRectangle().equals(below)) {
+				throw new AssertionError("Al marcar la casilla se mueven otros campos");
+			}
+		}
+		LOGGER.info("Parámetros: «Sin límite» oculta la duración sin mover nada");
+	}
+
+	private static AbstractWidget paramWidget(ClientGameTestContext context, String key) {
+		return context.computeOnClient(client -> (AbstractWidget) ((Map<?, ?>) readField(client.gui.screen(),
+				"widgets")).get(key));
 	}
 
 	// --- Comprobaciones de clic -------------------------------------------------
@@ -205,7 +298,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		int clicked = 0;
 		for (int row = 0; row < 8; row++) {
 			for (int icon = 0; icon < 4; icon++) {
-				context.setScreen(() -> new SequenceEditorScreen(null, definition(), null, null));
+				context.setScreen(() -> new SequenceEditorScreen(null, "Granjero", definition().selectedSequence(), null));
 				context.waitTicks(1);
 				Screen screen = context.computeOnClient(client -> client.gui.screen());
 				ContainerObjectSelectionList<?> list = findList(screen);
@@ -272,12 +365,12 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		}
 		// Botones del pie: Añadir, Cancelar y Guardar.
 		verifySequenceFooter(context, "npcplayers.screen.sequence.add", true);
-		verifySequenceFooter(context, "npcplayers.common.save", false);
+		verifySequenceFooter(context, "npcplayers.common.back", false);
 		LOGGER.info("Secuencia: {} botones de fila y el pie reciben el clic", clicked);
 	}
 
 	private void verifySequenceFooter(ClientGameTestContext context, String key, boolean opensScreen) {
-		context.setScreen(() -> new SequenceEditorScreen(null, definition(), null, null));
+		context.setScreen(() -> new SequenceEditorScreen(null, "Granjero", definition().selectedSequence(), null));
 		context.waitTicks(1);
 		Screen screen = context.computeOnClient(client -> client.gui.screen());
 		Button button = findButton(screen, Component.translatable(key).getString());
@@ -291,8 +384,14 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			if (!(after instanceof AddStepScreen)) {
 				throw new AssertionError("«" + key + "» no abrió Añadir paso");
 			}
-		} else if (after != screen || after.getFocused() != button) {
-			throw new AssertionError("«" + key + "» no reaccionó al clic");
+		} else if (after != null) {
+			throw new AssertionError("«" + key + "» no volvió atrás");
+		}
+		// Editando solo quedan «Añadir paso» y «Volver» en el pie: no hay guardar ni cancelar
+		for (String removed : List.of("npcplayers.common.save", "npcplayers.common.cancel")) {
+			if (findButton(screen, Component.translatable(removed).getString()) != null) {
+				throw new AssertionError("El editor no debe tener «" + removed + "»");
+			}
 		}
 	}
 
@@ -492,9 +591,9 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition position = new SavedPosition(1.5, 64.0, 2.5, 0.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Granjero", true, "stopped", 0, 1, 0, "once", 1, "", position,
-						"npcplayers.action.wait", 0),
+						"npcplayers.action.wait", 0, SEQUENCES, "Secuencia 1", ""),
 				new NpcSummary("Nuevo", false, "stopped", 0, 0, 0, "once", 1, "", position,
-						"npcplayers.action.wait", -1));
+						"npcplayers.action.wait", -1, SEQUENCES, "Secuencia 1", ""));
 		ClientNpcState.loadForTest(listData(1, true, npcs, npcs), null, null, null);
 		manager.refresh();
 		context.runOnClient(client -> {
@@ -530,7 +629,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		context.waitTicks(2);
 		SavedPosition position = new SavedPosition(0.5, -60.0, 0.5, 0.0F, 0.0F, "minecraft:overworld");
 		singleplayer.getServer().runOnServer(server -> NpcManager.get(server)
-				.create(new NpcDefinition("RealUno", position, waitSequence(6000), null)));
+				.create(new NpcDefinition("RealUno", position, twoWaits(), null)));
 		context.waitTicks(5);
 		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
 		context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
@@ -546,13 +645,474 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		clickManagerButton(context, "npcplayers.screen.manager.resume");
 		singleplayer.getServer().waitFor(server -> runnerState(server, "RealUno") == NpcRunState.RUNNING, 80);
 
+		clickManagerButton(context, "npcplayers.screen.manager.skip");
+		singleplayer.getServer().waitFor(server -> {
+			NpcManager manager = NpcManager.get(server);
+			return manager.runner(manager.online("RealUno")).stepIndex() == 1;
+		}, 80);
+
 		clickManagerButton(context, "npcplayers.screen.manager.cancel_run.short");
 		singleplayer.getServer().waitFor(server -> runnerState(server, "RealUno") == NpcRunState.STOPPED, 80);
 
 		clickManagerButton(context, "npcplayers.screen.manager.despawn");
 		singleplayer.getServer().waitFor(server -> NpcManager.get(server).online("RealUno") == null, 80);
 		clearNpcs(singleplayer);
-		LOGGER.info("Gestor real: Iniciar, Reanudar, Cancelar y Desconectar envían su paquete");
+		LOGGER.info("Gestor real: Iniciar, Reanudar, Siguiente, Cancelar y Desconectar envían su paquete");
+	}
+
+	/** Secuencias por la red real: abrir desde el gestor y enviar y recibir más de 32 KB. */
+	private void verifySequenceNetwork(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		clearNpcs(singleplayer);
+		context.runOnClient(client -> client.gui.setScreen(null));
+		context.waitTicks(2);
+		SavedPosition position = new SavedPosition(0.5, -60.0, 0.5, 0.0F, 0.0F, "minecraft:overworld");
+		singleplayer.getServer().runOnServer(server -> NpcManager.get(server)
+				.create(new NpcDefinition("RealTres", position, List.of(), "", null)));
+		context.waitTicks(5);
+		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
+		context.waitFor(client -> client.gui.screen() instanceof ManagerScreen, 40);
+		context.waitTicks(5);
+		String created = context.computeOnClient(client -> ClientNet.sequenceOp("RealTres", "create",
+				Sequence.DEFAULT_NAME, ""));
+		context.waitFor(client -> ClientNpcState.result(created) != null, 80);
+
+		Step wait = waitSequence(20).steps().getFirst();
+		Sequence big = new Sequence(Sequence.DEFAULT_NAME, RepeatMode.ONCE, 1,
+				java.util.Collections.nCopies(1500, wait));
+		String json = NpcJson.sequenceToJson(big).toString();
+		if (json.length() <= 65536) {
+			throw new AssertionError("La secuencia de prueba es demasiado pequeña: " + json.length());
+		}
+		String saved = context.computeOnClient(client -> ClientNet.saveSequence("RealTres", big.name(), json));
+		context.waitFor(client -> ClientNpcState.result(saved) != null, 80);
+		singleplayer.getServer().waitFor(server -> NpcManager.get(server).store().get("RealTres")
+				.find(big.name()).steps().size() == 1500, 80);
+
+		String requested = context.computeOnClient(client -> ClientNet.requestSequence("RealTres", ""));
+		context.waitFor(client -> ClientNpcState.sequence(requested) != null, 80);
+		context.runOnClient(client -> {
+			Sequence received = NpcJson.sequenceFromJson(com.google.gson.JsonParser
+					.parseString(ClientNpcState.sequence(requested).sequenceJson()).getAsJsonObject());
+			if (!received.equals(big)) {
+				throw new AssertionError("La secuencia recibida no coincide: " + received.steps().size());
+			}
+		});
+
+		// Plantilla grande de ida y vuelta
+		context.runOnClient(client -> {
+			ClientNpcState.clearTemplate();
+			ClientNet.export("RealTres");
+		});
+		context.waitFor(client -> ClientNpcState.template() != null, 80);
+		context.runOnClient(client -> {
+			ClientNpcState.clearImportPreview();
+			ClientNet.importPreview(ClientNpcState.template().text());
+		});
+		context.waitFor(client -> ClientNpcState.importPreview() != null && ClientNpcState.importPreview().ok(), 80);
+		String imported = context.computeOnClient(client -> ClientNet.importNpc(ClientNpcState.template().text(),
+				"RealCuatro"));
+		context.waitFor(client -> ClientNpcState.result(imported) != null && ClientNpcState.result(imported).ok(), 80);
+
+		// Por encima del tope no se envía: error visible y sin desconexión
+		String tooLarge = context.computeOnClient(client -> ClientNet.saveSequence("RealTres", big.name(),
+				"x".repeat(NpcNetwork.MAX_LARGE + 1)));
+		context.waitFor(client -> ClientNpcState.result(tooLarge) != null, 40);
+		context.runOnClient(client -> {
+			if (ClientNpcState.result(tooLarge).ok() || client.player == null || client.getConnection() == null) {
+				throw new AssertionError("Lo demasiado grande debe dar error sin desconectar");
+			}
+			client.gui.setScreen(null);
+		});
+		clearNpcs(singleplayer);
+		context.waitTicks(2);
+		LOGGER.info("Secuencias por la red: {} caracteres de ida y vuelta", json.length());
+	}
+
+	// --- Varias secuencias y autoguardado ----------------------------------------
+
+	/** Pantallas de secuencias con estados de ejemplo, en el tamaño y el idioma actuales. */
+	private void captureSequences(ClientGameTestContext context, String suffix) {
+		String longName = "Recolectar trigo y replantar ya!";
+		List<SequenceSummary> three = List.of(new SequenceSummary("Talar", 8, "forever", 1),
+				new SequenceSummary("Minar", 1, "times", 3), new SequenceSummary(longName, 0, "once", 1));
+		List<SequenceSummary> many = new ArrayList<>();
+		for (int i = 1; i <= 14; i++) {
+			many.add(new SequenceSummary("Secuencia " + i, i, "once", 1));
+		}
+
+		loadSequences(three, "Talar", "", "stopped");
+		capture(context, "gestor-parado" + suffix, ManagerScreen::new);
+		assertButtonTextsFit(context);
+		capture(context, "secuencias" + suffix, () -> new SequencesScreen(null, "Granjero"));
+		hoverRow(context, 2);
+		screenshot(context, "secuencias-iconos" + suffix);
+		capture(context, "secuencia-nombre" + suffix, () -> new SequenceNameScreen(
+				new SequencesScreen(null, "Granjero"), "Granjero", null));
+		capture(context, "secuencia-nombre-error" + suffix, () -> new SequenceNameScreen(
+				new SequencesScreen(null, "Granjero"), "Granjero", null), screen -> {
+					EditBox box = (EditBox) readField(screen, "nameBox");
+					box.setValue("minar");
+				});
+		capture(context, "secuencia-borrar" + suffix, () -> new DeleteSequenceScreen(
+				new SequencesScreen(null, "Granjero"), "Granjero", three.get(0)));
+		capture(context, "borrar-npc" + suffix, () -> new ConfirmDeleteScreen(null,
+				ClientNpcState.list().npcs().getFirst()));
+
+		loadSequences(three, longName, "", "stopped");
+		capture(context, "gestor-nombre-largo" + suffix, ManagerScreen::new);
+
+		loadSequences(three, "Talar", "Minar", "running");
+		capture(context, "gestor-en-marcha" + suffix, ManagerScreen::new);
+		assertButtonTextsFit(context);
+		capture(context, "secuencias-en-marcha" + suffix, () -> new SequencesScreen(null, "Granjero"));
+		hoverRow(context, 1);
+		screenshot(context, "secuencias-en-marcha-iconos" + suffix);
+
+		loadSequences(many, "Secuencia 2", "Secuencia 3", "paused");
+		capture(context, "secuencias-muchas" + suffix, () -> new SequencesScreen(null, "Granjero"));
+
+		loadSequences(List.of(), "", "", "stopped");
+		capture(context, "gestor-sin-secuencias" + suffix, ManagerScreen::new);
+		assertButtonTextsFit(context);
+		capture(context, "secuencias-vacia" + suffix, () -> new SequencesScreen(null, "Granjero"));
+		capture(context, "borrar-npc-sin-secuencias" + suffix, () -> new ConfirmDeleteScreen(null,
+				ClientNpcState.list().npcs().getFirst()));
+
+		loadStateOne();
+		capture(context, "secuencia-editando" + suffix,
+				() -> new SequenceEditorScreen(null, "Granjero", definition().selectedSequence(), null));
+		assertButtonTextsFit(context);
+		capture(context, "secuencia-titulo-largo" + suffix, () -> new SequenceEditorScreen(null, "Granjero",
+				new Sequence(longName, RepeatMode.TIMES, 3, definition().selectedSequence().steps()), null));
+		loadState(5, true);
+		capture(context, "secuencia-marcha" + suffix, () -> new SequenceEditorScreen(null, "Granjero",
+				definition().selectedSequence(), granjeroSummary(13)));
+		assertButtonTextsFit(context);
+		NpcDefinition two = new NpcDefinition("Granjero", definition().position(),
+				List.of(definition().selectedSequence(), Sequence.empty("Minar")), "", null);
+		capture(context, "importar-secuencias" + suffix, () -> new ImportScreen(null),
+				screen -> ((ImportScreen) screen).applyTestState(SAMPLE_TEMPLATE,
+						new ImportPreviewView(true, "", NpcJson.toJson(two).toString(), 0, "Granjero2")));
+	}
+
+	private static void loadSequences(List<SequenceSummary> sequences, String selected, String running,
+			String state) {
+		SavedPosition farmer = new SavedPosition(120.5, 64.0, -340.5, 90.0F, 0.0F, "minecraft:overworld");
+		List<NpcSummary> npcs = List.of(new NpcSummary("Granjero", true, state, 0, running.isEmpty() ? 0 : 3, 0,
+				"forever", 1, "", farmer, "npcplayers.action.wait", 0, sequences, selected, running));
+		ClientNpcState.loadForTest(listData(1, true, npcs, npcs), null, null, null);
+	}
+
+	/** Pone el ratón sobre una fila de la lista de secuencias, sin pulsar. */
+	private void hoverRow(ClientGameTestContext context, int row) {
+		ScreenRectangle rectangle = context.computeOnClient(client -> findList(client.gui.screen()).children()
+				.get(row).getRectangle());
+		moveCursorLogical(context, rectangle.left() + 24, rectangle.top() + rectangle.height() / 2.0);
+		context.waitTicks(2);
+	}
+
+	private Button rowButton(ClientGameTestContext context, int row, String label) {
+		hoverRow(context, row);
+		return context.computeOnClient(client -> {
+			Object entry = findList(client.gui.screen()).children().get(row);
+			for (GuiEventListener child : ((ContainerEventHandler) entry).children()) {
+				if (child instanceof Button button && button.getMessage().getString().equals(label)) {
+					return button;
+				}
+			}
+			throw new AssertionError("La fila " + row + " no tiene el icono " + label);
+		});
+	}
+
+	private void clickRowButton(ClientGameTestContext context, int row, String label) {
+		Button button = rowButton(context, row, label);
+		if (!button.active) {
+			throw new AssertionError("El icono " + label + " de la fila " + row + " está desactivado");
+		}
+		clickWidget(context, button);
+		context.waitTicks(2);
+	}
+
+	private void clickButton(ClientGameTestContext context, String key) {
+		clickManagerButton(context, key);
+	}
+
+	/** Pulsa el botón y espera a que se abra esa pantalla. */
+	private void clickTo(ClientGameTestContext context, String key, Class<? extends Screen> screen) {
+		clickButton(context, key);
+		waitScreen(context, screen);
+	}
+
+	private static void waitScreen(ClientGameTestContext context, Class<? extends Screen> screen) {
+		context.waitFor(client -> screen.isInstance(client.gui.screen()), 80);
+		context.waitTicks(2);
+	}
+
+	/** Añade un paso «Esperar» con clics: Añadir, tarjeta y Aceptar. */
+	private void addWaitStep(ClientGameTestContext context) {
+		clickTo(context, "npcplayers.screen.sequence.add", AddStepScreen.class);
+		String wait = context.computeOnClient(client -> Component.translatable("npcplayers.action.wait").getString());
+		GuiEventListener card = context.computeOnClient(client -> findCards(client.gui.screen()).stream()
+				.filter(item -> ((AbstractWidget) item).getMessage().getString().contains(wait)).findFirst()
+				.orElseThrow());
+		clickWidget(context, card);
+		waitScreen(context, StepParamsScreen.class);
+		clickTo(context, "npcplayers.screen.params.accept", SequenceEditorScreen.class);
+	}
+
+	private void typeInto(ClientGameTestContext context, String field, String text) {
+		EditBox box = context.computeOnClient(client -> (EditBox) readField(client.gui.screen(), field));
+		clickWidget(context, box);
+		context.getInput().pressKey(InputConstants.KEY_END);
+		int length = context.computeOnClient(client -> box.getValue().length());
+		for (int i = 0; i < length; i++) {
+			context.getInput().pressKey(InputConstants.KEY_BACKSPACE);
+		}
+		context.getInput().typeChars(text);
+		context.waitTicks(2);
+	}
+
+	private static void waitSequences(TestSingleplayerContext singleplayer,
+			java.util.function.Predicate<NpcDefinition> condition) {
+		singleplayer.getServer().waitFor(server -> condition.test(NpcManager.get(server).store().get("RealSec")), 80);
+	}
+
+	private static CycleButton<?> selector(ClientGameTestContext context) {
+		return context.computeOnClient(client -> (CycleButton<?>) readDeclared(ManagerScreen.class,
+				client.gui.screen(), "selector"));
+	}
+
+	private static Object readDeclared(Class<?> type, Object target, String name) {
+		try {
+			Field field = type.getDeclaredField(name);
+			field.setAccessible(true);
+			return field.get(target);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("No se pudo leer " + name, e);
+		}
+	}
+
+	private static String runningSequence(net.minecraft.server.MinecraftServer server) {
+		NpcManager manager = NpcManager.get(server);
+		return manager.runner("RealSec") == null ? "" : manager.runner("RealSec").sequenceName();
+	}
+
+	/** De punta a punta, con servidor real y clics: crear, autoguardar, elegir, iniciar, renombrar y borrar. */
+	private void verifySequenceScreens(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		applyClickSize(context, 1920, 1080, 3, "-640");
+		clearNpcs(singleplayer);
+		context.runOnClient(client -> client.gui.setScreen(null));
+		context.waitTicks(2);
+		SavedPosition position = new SavedPosition(3.5, -60.0, 3.5, 0.0F, 0.0F, "minecraft:overworld");
+		singleplayer.getServer().runOnServer(server -> NpcManager.get(server)
+				.create(new NpcDefinition("RealSec", position, List.of(), "", null)));
+		context.waitTicks(5);
+		context.getInput().pressKey(NpcPlayersClient.openManagerKey());
+		waitScreen(context, ManagerScreen.class);
+		if (context.computeOnClient(client -> activeButton(client.gui.screen(),
+				"npcplayers.screen.manager.start")) != null) {
+			throw new AssertionError("Sin secuencias no se puede iniciar");
+		}
+		screenshot(context, "real-gestor-sin-secuencias");
+
+		// Crear dos secuencias y añadir pasos; volver sin guardar a mano
+		clickTo(context, "npcplayers.screen.manager.sequence", SequencesScreen.class);
+		screenshot(context, "real-secuencias-vacia");
+		for (int n = 1; n <= 2; n++) {
+			clickTo(context, "npcplayers.screen.sequences.new", SequenceNameScreen.class);
+			screenshot(context, "real-nombre-" + n);
+			clickTo(context, "npcplayers.screen.sequence_name.create", SequenceEditorScreen.class);
+			for (int step = 0; step < n; step++) {
+				addWaitStep(context);
+			}
+			screenshot(context, "real-editor-" + n);
+			if (n == 2) {
+				// La segunda repite siempre, para que siga en marcha mientras se edita la otra
+				for (int i = 0; i < 2; i++) {
+					clickWidget(context, context.computeOnClient(client -> (CycleButton<?>) readField(
+							client.gui.screen(), "repeatButton")));
+					context.waitTicks(2);
+				}
+			}
+			clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+		}
+		waitSequences(singleplayer, npc -> npc.sequences().size() == 2
+				&& npc.sequences().get(0).steps().size() == 1 && npc.sequences().get(1).steps().size() == 2);
+
+		// Reabrir: los pasos siguen ahí. «N veces» y Esc sin esperar: se guarda al salir
+		clickRowButton(context, 0, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		if (sequenceOf(context.computeOnClient(client -> client.gui.screen())).steps().size() != 1) {
+			throw new AssertionError("Al reabrir faltan pasos");
+		}
+		CycleButton<?> repeat = context.computeOnClient(client -> (CycleButton<?>) readField(client.gui.screen(),
+				"repeatButton"));
+		clickWidget(context, repeat);
+		waitSequences(singleplayer, npc -> npc.sequences().get(0).repeat() == RepeatMode.TIMES);
+		typeInto(context, "timesBox", "3");
+		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+		waitScreen(context, SequencesScreen.class);
+		waitSequences(singleplayer, npc -> npc.sequences().get(0).times() == 3);
+
+		// Número no válido: se marca y se conserva el último correcto, sin bloquear los pasos
+		clickRowButton(context, 0, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		typeInto(context, "timesBox", "0");
+		context.waitTicks(15);
+		context.runOnClient(client -> {
+			if (!(boolean) readField(client.gui.screen(), "timesInvalid")) {
+				throw new AssertionError("«0» veces debe marcarse como no válido");
+			}
+		});
+		screenshot(context, "real-editor-veces-invalido");
+		addWaitStep(context);
+		waitSequences(singleplayer, npc -> npc.sequences().get(0).steps().size() == 2
+				&& npc.sequences().get(0).times() == 3);
+		clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+
+		// Elegir con el selector del Gestor e iniciar ejecuta esa
+		clickTo(context, "npcplayers.common.back", ManagerScreen.class);
+		clickWidget(context, selector(context));
+		context.runOnClient(client -> {
+			Object value = ((CycleButton<?>) readDeclared(ManagerScreen.class, client.gui.screen(), "selector"))
+					.getValue();
+			if (!"Secuencia 2".equals(value)) {
+				throw new AssertionError("El selector no muestra la elegida al momento: " + value);
+			}
+		});
+		waitSequences(singleplayer, npc -> npc.selected().equals("Secuencia 2"));
+		context.waitTicks(3);
+		screenshot(context, "real-gestor-elegida");
+		clickButton(context, "npcplayers.screen.manager.start");
+		singleplayer.getServer().waitFor(server -> "Secuencia 2".equals(runningSequence(server)), 80);
+		context.waitFor(client -> !selector(client.gui.screen()).active, 80);
+		screenshot(context, "real-gestor-en-marcha");
+
+		// Con otra en marcha, la primera se edita con normalidad
+		clickTo(context, "npcplayers.screen.manager.sequence", SequencesScreen.class);
+		if (rowButton(context, 0, "▶").active || rowButton(context, 1, "Aa").active
+				|| rowButton(context, 1, "✕").active) {
+			throw new AssertionError("Con una en marcha hay iconos que deberían estar desactivados");
+		}
+		screenshot(context, "real-secuencias-en-marcha");
+		clickRowButton(context, 0, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		addWaitStep(context);
+		waitSequences(singleplayer, npc -> npc.sequences().get(0).steps().size() == 3);
+		singleplayer.getServer().runOnServer(server -> {
+			if (!"Secuencia 2".equals(runningSequence(server))) {
+				throw new AssertionError("Editar otra no debe parar la que está en marcha");
+			}
+		});
+		clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+
+		// La que está en marcha: pausar no sale de la pantalla y pasa sola a editable
+		clickRowButton(context, 1, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		screenshot(context, "real-editor-en-marcha");
+		clickButton(context, "npcplayers.screen.manager.pause");
+		context.waitFor(client -> activeButton(client.gui.screen(), "npcplayers.screen.sequence.add") != null, 80);
+		context.waitTicks(2);
+		screenshot(context, "real-editor-en-pausa");
+		addWaitStep(context);
+		waitSequences(singleplayer, npc -> npc.sequences().get(1).steps().size() == 3);
+		clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+		clickTo(context, "npcplayers.common.back", ManagerScreen.class);
+		clickButton(context, "npcplayers.screen.manager.cancel_run.short");
+		singleplayer.getServer().waitFor(server -> "".equals(runningSequence(server)), 80);
+
+		// ▶ de una fila inicia esa sin cambiar la elegida
+		clickTo(context, "npcplayers.screen.manager.sequence", SequencesScreen.class);
+		context.waitTicks(3);
+		// Un clic en la fila la elige y el doble clic la edita
+		clickListRow(context, context.computeOnClient(client -> client.gui.screen()), 0);
+		waitSequences(singleplayer, npc -> npc.selected().equals("Secuencia 1"));
+		context.waitTicks(10);
+		clickListRow(context, context.computeOnClient(client -> client.gui.screen()), 1);
+		waitSequences(singleplayer, npc -> npc.selected().equals("Secuencia 2"));
+		ScreenRectangle row = context.computeOnClient(client -> findList(client.gui.screen()).children().get(1)
+				.getRectangle());
+		moveCursorLogical(context, row.left() + 24, row.top() + row.height() / 2.0);
+		context.getInput().pressMouse(1);
+		context.getInput().pressMouse(1);
+		waitScreen(context, SequenceEditorScreen.class);
+		clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+		clickRowButton(context, 0, "▶");
+		singleplayer.getServer().waitFor(server -> "Secuencia 1".equals(runningSequence(server)), 80);
+		waitSequences(singleplayer, npc -> npc.selected().equals("Secuencia 2"));
+		singleplayer.getServer().runOnServer(server -> ServerNetHandlers.control(NpcManager.get(server), "RealSec",
+				"cancel"));
+		context.waitTicks(15);
+
+		// Renombrar, duplicar y borrar con confirmación
+		clickRowButton(context, 0, "Aa");
+		waitScreen(context, SequenceNameScreen.class);
+		typeInto(context, "nameBox", "Minar");
+		clickTo(context, "npcplayers.screen.sequence_name.confirm", SequencesScreen.class);
+		waitSequences(singleplayer, npc -> npc.find("Minar") != null && npc.find("Secuencia 1") == null);
+		context.waitTicks(3);
+		clickRowButton(context, 0, "⧉");
+		waitSequences(singleplayer, npc -> npc.sequences().size() == 3 && npc.find("Minar (2)") != null);
+		context.waitTicks(3);
+		screenshot(context, "real-secuencias-duplicada");
+		clickRowButton(context, 1, "✕");
+		waitScreen(context, DeleteSequenceScreen.class);
+		screenshot(context, "real-secuencia-borrar");
+		clickTo(context, "npcplayers.screen.delete.confirm", SequencesScreen.class);
+		waitSequences(singleplayer, npc -> npc.sequences().size() == 2 && npc.find("Minar (2)") == null);
+		context.waitTicks(3);
+
+		// Un guardado que el servidor rechaza se ve, también tras volver; el siguiente correcto lo limpia
+		clickRowButton(context, 0, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		JsonObject zero = new JsonObject();
+		zero.addProperty("ticks", 0);
+		context.runOnClient(client -> insertStep(client.gui.screen(), step("wait", zero)));
+		context.waitFor(client -> saveError(client.gui.screen()) != null, 80);
+		screenshot(context, "real-editor-sin-guardar");
+		clickTo(context, "npcplayers.common.back", SequencesScreen.class);
+		context.waitTicks(10);
+		if (context.computeOnClient(client -> saveError(client.gui.screen())) == null) {
+			throw new AssertionError("El fallo de guardado debe seguir visible al volver");
+		}
+		screenshot(context, "real-secuencias-sin-guardar");
+		clickRowButton(context, 0, "✎");
+		waitScreen(context, SequenceEditorScreen.class);
+		clickWidget(context, context.computeOnClient(client -> (CycleButton<?>) readField(client.gui.screen(),
+				"repeatButton")));
+		context.waitFor(client -> saveError(client.gui.screen()) == null, 80);
+
+		// Renombrada desde otro sitio con el editor abierto: vuelve a la lista con un aviso
+		singleplayer.getServer().runOnServer(server -> NpcManager.get(server)
+				.renameSequence("RealSec", "Minar", "Picar"));
+		waitScreen(context, SequencesScreen.class);
+		screenshot(context, "real-secuencia-desaparecida");
+		singleplayer.getServer().runOnServer(server -> NpcManager.get(server).delete("RealSec"));
+		waitScreen(context, ManagerScreen.class);
+		screenshot(context, "real-npc-desaparecido");
+		context.runOnClient(client -> client.gui.setScreen(null));
+		clearNpcs(singleplayer);
+		context.waitTicks(2);
+		LOGGER.info("Secuencias: crear, autoguardar, elegir, iniciar, renombrar, duplicar, borrar y fallos, de punta a punta");
+	}
+
+	private static CycleButton<?> selector(Screen screen) {
+		return (CycleButton<?>) readDeclared(ManagerScreen.class, screen, "selector");
+	}
+
+	private static Component saveError(Screen screen) {
+		Class<?> type = screen instanceof SequenceEditorScreen ? SequenceEditorScreen.class : SequencesScreen.class;
+		return ((SaveTracker) readDeclared(type, screen, "saves")).error();
+	}
+
+	private static void insertStep(Screen screen, Step step) {
+		try {
+			Method method = SequenceEditorScreen.class.getDeclaredMethod("insertStep", int.class, Step.class);
+			method.setAccessible(true);
+			method.invoke(screen, 0, step);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError("No se pudo insertar el paso", e);
+		}
 	}
 
 	/** R21: con el atajo cambiado a J, la N ya no abre el gestor y la J sí. */
@@ -609,6 +1169,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				80);
 		context.waitTicks(3);
 		screenshot(context, "inventario-distancia");
+		verifyRemoteInventoryInput(context, singleplayer);
 		context.getInput().pressKey(InputConstants.KEY_ESCAPE);
 		context.waitFor(client -> client.gui.screen() == null, 40);
 
@@ -634,6 +1195,76 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				realPlayer(server).getBoundingBox().inflate(8.0)).size() >= 4, 80);
 		context.runOnClient(client -> client.gui.setScreen(null));
 		LOGGER.info("Inventario: se abre a distancia y cerca, y al borrar el NPC suelta sus objetos");
+	}
+
+	/** Clics, Mayús + clic, arrastre, Q, números, F y rueda reales: nada cambia, y la información se ve. */
+	private void verifyRemoteInventoryInput(ClientGameTestContext context, TestSingleplayerContext singleplayer) {
+		List<String> npcBefore = singleplayer.getServer().computeOnServer(server -> slots(
+				NpcManager.get(server).online("RealDos").getInventory()));
+		List<String> ownBefore = singleplayer.getServer().computeOnServer(server -> slots(realPlayer(server).getInventory()));
+		List<String> shownBefore = context.computeOnClient(client -> menuSlots(client.player.containerMenu));
+		// Ranura 32: primera de la barra del NPC, con los diamantes; 14: otra vacía
+		double[] full = slotCenter(context, 32);
+		double[] empty = slotCenter(context, 14);
+
+		clickLogical(context, full[0], full[1]);
+		context.getInput().pressMouse(0);
+		context.getInput().holdShift();
+		clickLogical(context, full[0], full[1]);
+		context.getInput().releaseShift();
+		context.getInput().holdMouse(1);
+		context.waitTick();
+		moveCursorLogical(context, empty[0], empty[1]);
+		context.getInput().releaseMouse(1);
+		moveCursorLogical(context, full[0], full[1]);
+		context.getInput().pressKey(InputConstants.KEY_Q);
+		context.getInput().pressKey(InputConstants.KEY_1);
+		context.getInput().pressKey(InputConstants.KEY_F);
+		context.getInput().scroll(1.0);
+		context.waitTicks(10);
+
+		context.runOnClient(client -> {
+			if (!client.player.containerMenu.getCarried().isEmpty()) {
+				throw new AssertionError("El cliente predijo un objeto en el cursor");
+			}
+		});
+		if (!shownBefore.equals(context.computeOnClient(client -> menuSlots(client.player.containerMenu)))) {
+			throw new AssertionError("Las ranuras mostradas cambiaron");
+		}
+		if (!npcBefore.equals(singleplayer.getServer().computeOnServer(server -> slots(
+				NpcManager.get(server).online("RealDos").getInventory())))
+				|| !ownBefore.equals(singleplayer.getServer().computeOnServer(server -> slots(
+						realPlayer(server).getInventory())))) {
+			throw new AssertionError("La interacción a distancia cambió un inventario");
+		}
+		screenshot(context, "inventario-distancia-raton");
+		setLanguage(context, "en_us");
+		screenshot(context, "inventario-distancia-en");
+		setLanguage(context, "es_es");
+		LOGGER.info("Inventario a distancia: ratón y teclado no cambian nada");
+	}
+
+	private static List<String> slots(net.minecraft.world.Container inventory) {
+		List<String> result = new ArrayList<>();
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			result.add(inventory.getItem(slot).toString());
+		}
+		return result;
+	}
+
+	private static List<String> menuSlots(net.minecraft.world.inventory.AbstractContainerMenu menu) {
+		return menu.slots.stream().map(slot -> slot.getItem().toString()).toList();
+	}
+
+	/** Centro en píxeles lógicos de una ranura del menú abierto. */
+	private static double[] slotCenter(ClientGameTestContext context, int index) {
+		return context.computeOnClient(client -> {
+			NpcInventoryScreen screen = (NpcInventoryScreen) client.gui.screen();
+			var slot = screen.getMenu().slots.get(index);
+			int left = (screen.width - 176) / 2;
+			int top = Math.max(0, (screen.height - NpcInventoryMenu.REMOTE_IMAGE_HEIGHT) / 2);
+			return new double[] {left + slot.x + 8, top + slot.y + 8};
+		});
 	}
 
 	private static ServerPlayer realPlayer(net.minecraft.server.MinecraftServer server) {
@@ -705,7 +1336,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 
 	/** Arrastra el primer paso hasta debajo del cuarto: debe quedar en la posición 4 y seleccionado. */
 	private void verifySequenceDrag(ClientGameTestContext context) {
-		context.setScreen(() -> new SequenceEditorScreen(null, definition(), null, null));
+		context.setScreen(() -> new SequenceEditorScreen(null, "Granjero", definition().selectedSequence(), null));
 		context.waitTicks(1);
 		Screen screen = context.computeOnClient(client -> client.gui.screen());
 		ContainerObjectSelectionList<?> list = findList(screen);
@@ -964,6 +1595,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		loadState(5, true);
 
 		capture(context, "gestor" + suffix, ManagerScreen::new);
+		assertButtonTextsFit(context);
 		capture(context, "gestor-largo" + suffix, ManagerScreen::new,
 				screen -> ((ManagerScreen) screen).selectNpc(LONG_NAME));
 
@@ -975,6 +1607,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 
 		loadStatePausedFirst();
 		capture(context, "gestor-pausa" + suffix, ManagerScreen::new);
+		assertButtonTextsFit(context);
 
 		loadState(5, true);
 		capture(context, "sin-permiso" + suffix, NoPermissionScreen::new);
@@ -988,9 +1621,10 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 
 		loadState(5, true);
 		capture(context, "borrar" + suffix, () -> new ConfirmDeleteScreen(null, granjeroSummary));
-		capture(context, "secuencia" + suffix, () -> new SequenceEditorScreen(null, granjero, null, null));
+		capture(context, "secuencia" + suffix, () -> new SequenceEditorScreen(null, "Granjero", granjero.selectedSequence(), null));
 		capture(context, "secuencia-en-marcha" + suffix,
-				() -> new SequenceEditorScreen(null, granjero, granjeroSummary, null));
+				() -> new SequenceEditorScreen(null, "Granjero", granjero.selectedSequence(), granjeroSummary));
+		assertButtonTextsFit(context);
 		capture(context, "anadir-paso" + suffix, () -> new AddStepScreen(null, 3, step -> {
 		}));
 		capture(context, "anadir-paso-vacio" + suffix, () -> new AddStepScreen(null, -1, step -> {
@@ -1020,6 +1654,18 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 					}, 2));
 		}
 
+		captureParams(context, "parametros-mover-ticks" + suffix, "move", moveTicksParams(false));
+		captureParams(context, "parametros-mover-ticks-sin-limite" + suffix, "move", moveTicksParams(true));
+		for (String path : List.of("click", "pose", "wait")) {
+			JsonObject params = action(path).defaultParams();
+			if (path.equals("click")) {
+				params = unlimitedClickParams();
+			} else {
+				params.addProperty("unlimited", true);
+			}
+			captureParams(context, "parametros-" + path + "-sin-limite" + suffix, path, params);
+		}
+
 		String json = NpcJson.toJson(granjero).toString();
 		ClientNpcState.loadForTest(listData(5, true, List.of(granjeroSummary), List.of()), null,
 				new TemplateView("Granjero", SAMPLE_TEMPLATE), null);
@@ -1032,7 +1678,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			ClientNpcState.loadForTest(listData(5, true, List.of(granjeroSummary), List.of()), null, null, null);
 			return screen;
 		}, screen -> ((ImportScreen) screen).applyTestState(SAMPLE_TEMPLATE,
-				new ImportPreviewView(true, "", json, List.of(), "Granjero2")));
+				new ImportPreviewView(true, "", json, 0, "Granjero2")));
 
 		loadState(5, true);
 		capture(context, "configuracion" + suffix, () -> new ConfigScreen(null));
@@ -1071,15 +1717,15 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition guard = new SavedPosition(-52.0, 71.0, 210.0, 180.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Granjero", true, "running", 2, 8, 13, "forever", 1, "", farmer,
-						"npcplayers.action.click", 4),
+						"npcplayers.action.click", 4, SEQUENCES, "Secuencia 1", "Secuencia 1"),
 				new NpcSummary("Minero", true, "paused", 4, 12, 3, "times", 3, "npcplayers.error.run.stuck", miner,
-						"npcplayers.action.move", 3),
+						"npcplayers.action.move", 3, SEQUENCES, "Secuencia 1", "Secuencia 1"),
 				new NpcSummary("Pescador", true, "stopped", 0, 5, 0, "once", 1, "", fisher,
-						"npcplayers.action.wait", 0),
+						"npcplayers.action.wait", 0, SEQUENCES, "Secuencia 1", ""),
 				new NpcSummary("Guardia", false, "stopped", 0, 5, 0, "once", 1, "", guard,
-						"npcplayers.action.look", -1),
+						"npcplayers.action.look", -1, SEQUENCES, "Secuencia 1", ""),
 				new NpcSummary(LONG_NAME, false, "stopped", 0, 3, 0, "once", 1, "", guard,
-						"npcplayers.action.wait", -1));
+						"npcplayers.action.wait", -1, SEQUENCES, "Secuencia 1", ""));
 		ClientNpcState.loadForTest(listData(players, isOp, npcs, npcs), null, null, null);
 	}
 
@@ -1087,7 +1733,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition miner = new SavedPosition(-52.0, 71.0, 210.0, 180.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Minero", true, "paused", 4, 12, 3, "times", 3, "npcplayers.error.run.stuck", miner,
-						"npcplayers.action.move", 3));
+						"npcplayers.action.move", 3, SEQUENCES, "Secuencia 1", "Secuencia 1"));
 		ClientNpcState.loadForTest(listData(5, true, npcs, npcs), null, null, null);
 	}
 
@@ -1095,7 +1741,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition fisher = new SavedPosition(15.0, 63.0, -8.0, 45.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Pescador", true, "stopped", 0, 5, 0, "once", 1, "", fisher,
-						"npcplayers.action.wait", 0));
+						"npcplayers.action.wait", 0, SEQUENCES, "Secuencia 1", ""));
 		ClientNpcState.loadForTest(listData(5, true, npcs, npcs), null, null, null);
 	}
 
@@ -1103,14 +1749,14 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		SavedPosition guard = new SavedPosition(-52.0, 71.0, 210.0, 180.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(
 				new NpcSummary("Guardia", false, "stopped", 0, 5, 0, "once", 1, "", guard,
-						"npcplayers.action.look", -1));
+						"npcplayers.action.look", -1, SEQUENCES, "Secuencia 1", ""));
 		ClientNpcState.loadForTest(listData(5, true, npcs, npcs), null, null, null);
 	}
 
 	private static void loadStateOne() {
 		SavedPosition farmer = new SavedPosition(120.5, 64.0, -340.5, 90.0F, 0.0F, "minecraft:overworld");
 		List<NpcSummary> npcs = List.of(new NpcSummary("Granjero", true, "stopped", 0, 1, 0, "once", 1, "",
-				farmer, "npcplayers.action.wait", 0));
+				farmer, "npcplayers.action.wait", 0, SEQUENCES, "Secuencia 1", ""));
 		ClientNpcState.loadForTest(listData(1, true, npcs, npcs), null, null, null);
 	}
 
@@ -1126,20 +1772,42 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	private static NpcSummary granjeroSummary(int slots) {
 		SavedPosition farmer = new SavedPosition(120.5, 64.0, -340.5, 90.0F, 0.0F, "minecraft:overworld");
 		return new NpcSummary("Granjero", true, "running", 2, 8, 14, "forever", 1, "", farmer,
-				"npcplayers.action.click", slots);
+				"npcplayers.action.click", slots, SEQUENCES, "Secuencia 1", "Secuencia 1");
 	}
 
 	private static Sequence waitSequence(int ticks) {
 		JsonObject params = new JsonObject();
 		params.addProperty("ticks", ticks);
-		return new Sequence(RepeatMode.ONCE, 1, List.of(
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(
 				new Step(Identifier.fromNamespaceAndPath("npcplayers", "wait"), params)));
+	}
+
+	private static Sequence twoWaits() {
+		Step step = waitSequence(6000).steps().getFirst();
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(step, step));
+	}
+
+	private static JsonObject moveTicksParams(boolean unlimited) {
+		JsonObject params = new JsonObject();
+		params.addProperty("mode", "ticks");
+		params.addProperty("direction", "facing");
+		params.addProperty("durationTicks", 100);
+		params.addProperty("unlimited", unlimited);
+		params.addProperty("gait", "walk");
+		params.addProperty("jump", false);
+		return params;
+	}
+
+	private static JsonObject unlimitedClickParams() {
+		JsonObject params = clickParams();
+		params.addProperty("unlimited", true);
+		return params;
 	}
 
 	private static NpcDefinition definition() {
 		return new NpcDefinition("Granjero",
 				new SavedPosition(120.5, 64.0, -340.5, 90.0F, 0.0F, "minecraft:overworld"),
-				new Sequence(RepeatMode.FOREVER, 1, List.of(
+				new Sequence("Secuencia 1", RepeatMode.FOREVER, 1, List.of(
 						step("move", moveParams()),
 						step("look", lookParams()),
 						step("click", breakParams()),

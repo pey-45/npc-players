@@ -80,6 +80,22 @@ public final class SequenceRunner {
 		return true;
 	}
 
+	/** Salta al siguiente paso, en marcha o en pausa (también con error); false si no hay secuencia activa. */
+	public boolean skip() {
+		if (this.state == NpcRunState.STOPPED) {
+			return false;
+		}
+		// En pausa la acción ya está parada
+		if (this.state == NpcRunState.RUNNING) {
+			this.stopAction();
+		}
+		this.input.releaseAll();
+		this.error = null;
+		this.state = NpcRunState.RUNNING;
+		this.advance();
+		return true;
+	}
+
 	public void cancel() {
 		this.stopAction();
 		this.input.releaseAll();
@@ -179,6 +195,16 @@ public final class SequenceRunner {
 		} catch (Exception e) {
 			LOGGER.warn("Excepción al parar la acción del NPC {}", this.npc.getPlainTextName(), e);
 		}
+	}
+
+	/** Copia de la secuencia que se ejecuta (o la última que se ejecutó). */
+	public Sequence sequence() {
+		return this.sequence;
+	}
+
+	/** Nombre de la secuencia en marcha o en pausa; "" si está parado. */
+	public String sequenceName() {
+		return this.state == NpcRunState.STOPPED ? "" : this.sequence.name();
 	}
 
 	public NpcRunState state() {

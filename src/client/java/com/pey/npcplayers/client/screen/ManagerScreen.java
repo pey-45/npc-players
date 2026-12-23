@@ -6,20 +6,24 @@ import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.client.net.ClientNpcState;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcListData;
 import com.pey.npcplayers.client.net.ClientNpcState.NpcSummary;
+import com.pey.npcplayers.client.net.ClientNpcState.SequenceSummary;
 import com.pey.npcplayers.client.screen.ui.UiColors;
 import com.pey.npcplayers.client.screen.ui.UiDraw;
 import com.pey.npcplayers.client.screen.ui.UiLayout;
+import com.pey.npcplayers.model.FieldError;
 import com.pey.npcplayers.model.NpcDefinition;
-import com.pey.npcplayers.model.RepeatMode;
 import com.pey.npcplayers.store.NpcJson;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 
@@ -47,9 +51,9 @@ public final class ManagerScreen extends NpcScreen {
 	private int loopY;
 	private int progressY;
 	private int runY;
+	private int selectorY;
 	private int separatorY;
 	private int kv1Y;
-	private int kv2Y;
 	private int actions1Y;
 	private int actions2Y;
 	private int actions3Y;
@@ -64,11 +68,19 @@ public final class ManagerScreen extends NpcScreen {
 
 	private @Nullable String detailRequestId;
 	private @Nullable String detailTarget;
-	private @Nullable PendingOpen pendingOpen;
+	/** Guardados de secuencias de las pantallas abiertas desde aquí. */
+	private final SaveTracker saves = new SaveTracker();
+	private final PendingSelect select = new PendingSelect();
+	private @Nullable AbstractWidget selector;
+	/** NPC y nombres que ofrece el selector; si cambian se crea otro. */
+	private @Nullable String selectorKey;
 	private @Nullable String pendingSelection;
 
 	private @Nullable Button runButton;
+	private @Nullable Button skipButton;
 	private @Nullable Button cancelButton;
+	/** Los símbolos de la fila de ejecución se quitan si no caben. */
+	private boolean runSymbols = true;
 	private @Nullable Button editButton;
 	private @Nullable Button sequenceButton;
 	private @Nullable Button inventoryButton;
@@ -77,11 +89,6 @@ public final class ManagerScreen extends NpcScreen {
 	private @Nullable Button deleteButton;
 	private @Nullable Button spawnButton;
 	private @Nullable Button despawnButton;
-
-	private enum PendingOpen {
-		EDIT,
-		SEQUENCE
-	}
 
 	public ManagerScreen() {
 		super(Component.translatable("npcplayers.screen.manager.title"), null);
@@ -92,6 +99,7 @@ public final class ManagerScreen extends NpcScreen {
 		NpcListData data = ClientNpcState.list();
 		this.hadData = data != null && !data.npcs().isEmpty();
 		this.runButton = null;
+		this.skipButton = null;
 		this.cancelButton = null;
 		this.editButton = null;
 		this.sequenceButton = null;
@@ -101,7 +109,10 @@ public final class ManagerScreen extends NpcScreen {
 		this.deleteButton = null;
 		this.spawnButton = null;
 		this.despawnButton = null;
+		this.selector = null;
+		this.selectorKey = null;
 		this.listWidget = null;
+		this.saves.poll();
 		if (data != null) {
 			this.prefix = data.config().prefix();
 			this.color = data.config().color();
@@ -124,19 +135,19 @@ public final class ManagerScreen extends NpcScreen {
 		// Rejilla: lista a la izquierda y detalle en dos medias columnas iguales, pegado arriba.
 		// La fila inferior reparte Nuevo|Importar y Configuración|Cerrar.
 		int footerY = UiLayout.footerY(this.height);
-		boolean compact = this.top + 184 > this.bottom - 6;
+		boolean compact = this.top + 194 > this.bottom - 6;
 		int[] rows = compact
-				? new int[] {24, 34, 45, 52, 76, 80, 90, 102, 124, 146}
-				: new int[] {26, 37, 50, 59, 85, 90, 101, 116, 140, 164};
+				? new int[] {22, 32, 42, 47, 69, 91, 93, 104, 126, 148}
+				: new int[] {26, 37, 50, 58, 81, 107, 113, 126, 150, 174};
 		this.titleY = this.top + 6;
 		this.spawnY = this.top;
 		this.statusY = this.top + rows[0];
 		this.loopY = this.top + rows[1];
 		this.progressY = this.top + rows[2];
-		this.runY = this.top + rows[3];
-		this.separatorY = this.top + rows[4];
-		this.kv1Y = this.top + rows[5];
-		this.kv2Y = this.top + rows[6];
+		this.selectorY = this.top + rows[3];
+		this.runY = this.top + rows[4];
+		this.separatorY = this.top + rows[5];
+		this.kv1Y = this.top + rows[6];
 		this.actions1Y = this.top + rows[7];
 		this.actions2Y = this.top + rows[8];
 		this.actions3Y = this.top + rows[9];
@@ -162,8 +173,19 @@ public final class ManagerScreen extends NpcScreen {
 				.bounds(rightX, this.spawnY, half, 20)
 				.build());
 
-		this.runButton = this.npcButton(this.detailX, this.runY, half, 0, startLabel(), this::runAction);
-		this.cancelButton = this.npcButton(this.detailX, this.runY, half, 1, cancelLabel(), () -> this.control("cancel"));
+		int[] runWidths = this.runRowWidths();
+		int skipX = this.detailX + runWidths[0] + GAP;
+		this.runButton = this.addRenderableWidget(Button.builder(this.startLabel(), button -> this.runAction())
+				.bounds(this.detailX, this.runY, runWidths[0], 20)
+				.build());
+		this.skipButton = this.addRenderableWidget(Button.builder(
+				Component.translatable("npcplayers.screen.manager.skip"), button -> this.control("skip"))
+				.bounds(skipX, this.runY, runWidths[1], 20)
+				.tooltip(Tooltip.create(Component.translatable("npcplayers.screen.manager.skip.tooltip")))
+				.build());
+		this.cancelButton = this.addRenderableWidget(Button.builder(this.cancelLabel(), button -> this.control("cancel"))
+				.bounds(skipX + runWidths[1] + GAP, this.runY, runWidths[2], 20)
+				.build());
 		this.editButton = this.npcButton(this.detailX, this.actions1Y, half, 0,
 				Component.translatable("npcplayers.screen.manager.edit"), this::editSelected);
 		this.sequenceButton = this.npcButton(this.detailX, this.actions1Y, half, 1,
@@ -193,20 +215,54 @@ public final class ManagerScreen extends NpcScreen {
 		this.updateButtons(data);
 	}
 
-	private static Component cancelLabel() {
-		return Component.literal("■ ").append(Component.translatable("npcplayers.screen.manager.cancel_run.short"));
+	/**
+	 * Anchos de Iniciar/Pausar/Reanudar, Siguiente y Cancelar: tercios si todo cabe; si no, según el texto. El
+	 * primero cuenta con su etiqueta más larga para que nada se mueva al cambiar de estado.
+	 */
+	private int[] runRowWidths() {
+		int available = this.detailWidth - GAP * 2;
+		this.runSymbols = true;
+		int[] need = this.runTextWidths();
+		if (need[0] + need[1] + need[2] > available) {
+			this.runSymbols = false;
+			need = this.runTextWidths();
+		}
+		int third = available / 3;
+		if (need[0] <= third && need[1] <= third && need[2] <= third) {
+			return new int[] {third, third, available - third * 2};
+		}
+		int spare = (available - need[0] - need[1] - need[2]) / 3;
+		return new int[] {need[0] + spare, need[1] + spare, available - need[0] - need[1] - spare * 2};
 	}
 
-	private static Component startLabel() {
-		return Component.literal("▶ ").append(Component.translatable("npcplayers.screen.manager.start"));
+	private int[] runTextWidths() {
+		// 4 px: el margen que un botón deja a su texto antes de desplazarlo
+		int first = Math.max(this.font.width(this.startLabel()),
+				Math.max(this.font.width(this.pauseLabel()), this.font.width(this.resumeLabel())));
+		return new int[] {first + 4,
+				this.font.width(Component.translatable("npcplayers.screen.manager.skip")) + 4,
+				this.font.width(this.cancelLabel()) + 4};
 	}
 
-	private static Component pauseLabel() {
-		return Component.literal("❚❚ ").append(Component.translatable("npcplayers.screen.manager.pause"));
+	private Component runLabel(String symbol, String key) {
+		Component text = Component.translatable(key);
+		return this.runSymbols ? Component.literal(symbol).append(text) : text;
 	}
 
-	private static Component resumeLabel() {
-		return Component.literal("▶ ").append(Component.translatable("npcplayers.screen.manager.resume"));
+	private Component cancelLabel() {
+		return this.runLabel("■ ", "npcplayers.screen.manager.cancel_run.short");
+	}
+
+	private Component startLabel() {
+		return this.runLabel("▶ ", "npcplayers.screen.manager.start");
+	}
+
+	private Component pauseLabel() {
+		return this.runLabel("❚❚ ", "npcplayers.screen.manager.pause");
+	}
+
+	private Component resumeLabel() {
+		return this.runLabel("▶ ", "npcplayers.screen.manager.resume");
 	}
 
 	private void runAction() {
@@ -220,7 +276,8 @@ public final class ManagerScreen extends NpcScreen {
 		} else if (online && "paused".equals(summary.state())) {
 			this.control("resume");
 		} else {
-			this.control("start");
+			this.clearErrors();
+			this.trackRequest(ClientNet.control(summary.name(), "start", this.shownSequence(summary)));
 		}
 	}
 
@@ -276,6 +333,11 @@ public final class ManagerScreen extends NpcScreen {
 
 	@Override
 	protected void refresh() {
+		this.saves.poll();
+		List<FieldError> rejected = this.select.poll();
+		if (rejected != null) {
+			this.showErrors(rejected);
+		}
 		ClientNpcState.ResultView result = this.pollResult();
 		if (result != null) {
 			this.handleResult(result, () -> {
@@ -364,20 +426,22 @@ public final class ManagerScreen extends NpcScreen {
 		String state = exists ? summary.state() : "stopped";
 		boolean running = online && "running".equals(state);
 		boolean paused = online && "paused".equals(state);
-		int steps = exists ? summary.stepCount() : 0;
+		int steps = exists ? this.shownStepCount(summary) : 0;
+		this.updateSelector(summary);
 
 		if (this.runButton != null) {
 			if (running) {
-				this.runButton.setMessage(pauseLabel());
+				this.runButton.setMessage(this.pauseLabel());
 				this.runButton.active = true;
 			} else if (paused) {
-				this.runButton.setMessage(resumeLabel());
+				this.runButton.setMessage(this.resumeLabel());
 				this.runButton.active = true;
 			} else {
-				this.runButton.setMessage(startLabel());
+				this.runButton.setMessage(this.startLabel());
 				this.runButton.active = exists && steps > 0 && (online || summary.position() != null);
 			}
 		}
+		this.setActive(this.skipButton, running || paused);
 		this.setActive(this.cancelButton, running || paused);
 		this.setActive(this.editButton, exists);
 		this.setActive(this.sequenceButton, exists);
@@ -389,9 +453,8 @@ public final class ManagerScreen extends NpcScreen {
 		this.setActive(this.spawnButton, exists && !online && summary.position() != null);
 
 		if (this.inventoryButton != null) {
-			this.inventoryButton.setTooltip(Tooltip.create(Component.translatable(online
-					? "npcplayers.screen.manager.inventory.tooltip.online"
-					: "npcplayers.screen.manager.inventory.tooltip")));
+			this.inventoryButton.setTooltip(online ? null
+					: Tooltip.create(Component.translatable("npcplayers.screen.manager.inventory.tooltip")));
 		}
 		if (this.spawnButton != null) {
 			this.spawnButton.setTooltip(exists && summary.position() == null
@@ -402,6 +465,79 @@ public final class ManagerScreen extends NpcScreen {
 			this.spawnButton.visible = !online;
 			this.despawnButton.visible = online;
 		}
+	}
+
+	/** La que se está ejecutando o, si no hay, la elegida; vacío si no tiene ninguna. */
+	private String shownSequence(NpcSummary summary) {
+		return summary.running().isEmpty() ? this.select.selected(summary) : summary.running();
+	}
+
+	private @Nullable SequenceSummary sequenceSummary(NpcSummary summary) {
+		String shown = this.shownSequence(summary);
+		for (SequenceSummary sequence : summary.sequences()) {
+			if (sequence.name().equalsIgnoreCase(shown)) {
+				return sequence;
+			}
+		}
+		return null;
+	}
+
+	/** En marcha manda la copia que se ejecuta; parado, la secuencia que se muestra. */
+	private int shownStepCount(NpcSummary summary) {
+		if (!summary.running().isEmpty()) {
+			return summary.stepCount();
+		}
+		SequenceSummary sequence = this.sequenceSummary(summary);
+		return sequence == null ? 0 : sequence.stepCount();
+	}
+
+	/** Selector de la secuencia que ejecuta «Iniciar»: clic avanza; Mayús o la rueda, atrás. */
+	private void updateSelector(@Nullable NpcSummary summary) {
+		List<String> names = summary == null ? List.of()
+				: summary.sequences().stream().map(SequenceSummary::name).toList();
+		String key = (summary == null ? "" : summary.name()) + "\n" + String.join("\n", names);
+		SequenceSummary shown = summary == null ? null : this.sequenceSummary(summary);
+		if (!key.equals(this.selectorKey)) {
+			if (this.selector != null) {
+				this.removeWidget(this.selector);
+			}
+			this.selectorKey = key;
+			this.selector = this.addRenderableWidget(shown == null
+					? Button.builder(Component.translatable("npcplayers.screen.manager.no_sequences"), button -> {
+					}).bounds(this.detailX, this.selectorY, this.detailWidth, 20).build()
+					: this.sequenceCycle(names, shown.name()));
+		}
+		if (shown == null) {
+			this.selector.active = false;
+			return;
+		}
+		@SuppressWarnings("unchecked")
+		CycleButton<String> cycle = (CycleButton<String>) this.selector;
+		if (!cycle.getValue().equals(shown.name())) {
+			cycle.setValue(shown.name());
+		}
+		cycle.active = summary.running().isEmpty();
+		MutableComponent tooltip = Component.literal(shown.name());
+		if (!cycle.active) {
+			tooltip.append("\n").append(Component.translatable("npcplayers.screen.manager.selector_running"));
+		}
+		cycle.setTooltip(Tooltip.create(tooltip));
+	}
+
+	private CycleButton<String> sequenceCycle(List<String> names, String value) {
+		Component label = Component.translatable("npcplayers.screen.manager.section.sequence");
+		int valueWidth = this.detailWidth - 8 - this.font.width(label) - this.font.width(": ");
+		return CycleButton.<String>builder(
+				name -> Component.literal(UiDraw.ellipsize(this.font, name, valueWidth)), value)
+				.withValues(names)
+				.create(this.detailX, this.selectorY, this.detailWidth, 20, label, (button, name) -> {
+					NpcSummary summary = this.selected();
+					if (summary != null) {
+						this.clearErrors();
+						this.select.choose(summary.name(), name);
+						this.updateButtons();
+					}
+				});
 	}
 
 	private void setActive(@Nullable Button button, boolean active) {
@@ -462,14 +598,15 @@ public final class ManagerScreen extends NpcScreen {
 	private void editSelected() {
 		NpcSummary summary = this.selected();
 		if (summary != null) {
-			this.requestDetail(summary.name(), PendingOpen.EDIT);
+			this.requestDetail(summary.name());
 		}
 	}
 
 	private void sequenceSelected() {
 		NpcSummary summary = this.selected();
 		if (summary != null) {
-			this.requestDetail(summary.name(), PendingOpen.SEQUENCE);
+			this.clearErrors();
+			this.minecraft.gui.setScreen(new SequencesScreen(this, summary.name(), this.saves));
 		}
 	}
 
@@ -494,12 +631,11 @@ public final class ManagerScreen extends NpcScreen {
 		}
 	}
 
-	private void requestDetail(String name, PendingOpen open) {
+	private void requestDetail(String name) {
 		this.clearErrors();
 		ClientNpcState.clearDetail();
 		this.detailRequestId = ClientNet.requestDetail(name);
 		this.detailTarget = name;
-		this.pendingOpen = open;
 	}
 
 	private boolean checkPendingDetail() {
@@ -510,7 +646,6 @@ public final class ManagerScreen extends NpcScreen {
 		if (error != null) {
 			this.detailRequestId = null;
 			this.detailTarget = null;
-			this.pendingOpen = null;
 			this.showErrors(error.errors());
 			return false;
 		}
@@ -522,20 +657,10 @@ public final class ManagerScreen extends NpcScreen {
 		if (definition == null || !definition.name().equals(this.detailTarget)) {
 			return false;
 		}
-		PendingOpen open = this.pendingOpen;
 		this.detailRequestId = null;
 		this.detailTarget = null;
-		this.pendingOpen = null;
-		NpcSummary summary = this.selected();
-		if (open == PendingOpen.EDIT) {
-			this.minecraft.gui.setScreen(new NpcEditScreen(this, definition));
-			return true;
-		}
-		if (open == PendingOpen.SEQUENCE) {
-			this.minecraft.gui.setScreen(new SequenceEditorScreen(this, definition, summary, null));
-			return true;
-		}
-		return false;
+		this.minecraft.gui.setScreen(new NpcEditScreen(this, definition));
+		return true;
 	}
 
 	private static @Nullable NpcDefinition parseDefinition(String json) {
@@ -585,6 +710,10 @@ public final class ManagerScreen extends NpcScreen {
 
 	/** Error visible en la cabecera: primero el motivo del estado y luego un fallo de acción. */
 	@Nullable Component displayedError() {
+		Component saveError = this.saves.errorWithName();
+		if (saveError != null) {
+			return saveError;
+		}
 		NpcListData data = ClientNpcState.list();
 		NpcSummary summary = data == null ? null : this.selected(data);
 		if (summary != null && !summary.error().isEmpty()) {
@@ -647,37 +776,37 @@ public final class ManagerScreen extends NpcScreen {
 				this.font.width(status) > this.detailWidth ? UiDraw.ellipsize(this.font, status, this.detailWidth)
 						: status,
 				this.detailX, this.statusY, stateColor);
+		SequenceSummary sequence = this.sequenceSummary(summary);
+		int stepCount = this.shownStepCount(summary);
 		// La segunda línea y la barra siempre ocupan su sitio, para que nada salte al cambiar de estado.
 		Component loop;
 		if (running || paused) {
 			loop = Component.translatable("npcplayers.screen.manager.detail.loop", summary.loop() + 1,
-					repeatText(summary.repeat(), summary.times()));
+					NpcScreenText.repeatText(summary.repeat(), summary.times()));
+		} else if (sequence != null) {
+			loop = Component.translatable("npcplayers.screen.manager.detail.sequence_value",
+					NpcScreenText.count(stepCount, "npcplayers.common.steps"),
+					NpcScreenText.repeatText(sequence.repeat(), sequence.times()));
 		} else {
-			loop = Component.translatable(online ? "npcplayers.state.online.sub" : "npcplayers.state.offline.sub");
+			loop = Component.empty();
 		}
 		graphics.text(this.font, UiDraw.ellipsize(this.font, loop, this.detailWidth), this.detailX, this.loopY,
 				UiColors.TEXT_SECONDARY);
-		if (summary.stepCount() > 0) {
-			this.drawProgress(graphics, summary, this.detailX, this.progressY, this.detailWidth, running || paused);
+		if (stepCount > 0) {
+			this.drawProgress(graphics, summary, stepCount, this.detailX, this.progressY, this.detailWidth,
+					running || paused);
 		}
 
 		UiDraw.separator(graphics, this.detailX, this.separatorY, this.detailWidth);
 		Component position = summary.position() == null
 				? Component.translatable("npcplayers.screen.manager.detail.no_position")
 				: NpcScreenText.positionShort(summary.position());
-		Component repeat = repeatText(summary.repeat(), summary.times());
-		Component sequenceText = Component.translatable("npcplayers.screen.manager.detail.sequence_value",
-				NpcScreenText.count(summary.stepCount(), "npcplayers.common.steps"), repeat);
 		Component positionLabel = Component.translatable("npcplayers.screen.manager.kv.position");
-		Component sequenceLabel = Component.translatable("npcplayers.screen.manager.section.sequence");
-		int labelColumn = Math.max(this.font.width(positionLabel), this.font.width(sequenceLabel)) + 6;
+		int labelColumn = this.font.width(positionLabel) + 6;
 		int valueWidth = Math.max(20, this.detailWidth - labelColumn);
 		graphics.text(this.font, positionLabel, this.detailX, this.kv1Y, UiColors.LABEL);
 		graphics.text(this.font, UiDraw.ellipsize(this.font, position, valueWidth), this.detailX + labelColumn,
 				this.kv1Y, UiColors.TEXT);
-		graphics.text(this.font, sequenceLabel, this.detailX, this.kv2Y, UiColors.LABEL);
-		graphics.text(this.font, UiDraw.ellipsize(this.font, sequenceText, valueWidth),
-				this.detailX + labelColumn, this.kv2Y, UiColors.TEXT);
 	}
 
 	private void drawDetailTitle(GuiGraphicsExtractor graphics, Component prefixPart, Component namePart, int x,
@@ -688,9 +817,8 @@ public final class ManagerScreen extends NpcScreen {
 		graphics.text(this.font, line, x, y, UiColors.TEXT);
 	}
 
-	private void drawProgress(GuiGraphicsExtractor graphics, NpcSummary summary, int x, int y, int width,
-			boolean active) {
-		int segments = summary.stepCount();
+	private void drawProgress(GuiGraphicsExtractor graphics, NpcSummary summary, int segments, int x, int y,
+			int width, boolean active) {
 		int current = Math.max(0, Math.min(segments - 1, summary.stepIndex()));
 		int gap = segments * 3 <= width ? 2 : 0;
 		for (int i = 0; i < segments; i++) {
@@ -702,16 +830,6 @@ public final class ManagerScreen extends NpcScreen {
 			int color = !active ? PROGRESS_REST : i < current ? UiColors.RUNNING : i == current ? PROGRESS_CURRENT : PROGRESS_REST;
 			graphics.fill(x0, y, x1, y + 4, color);
 		}
-	}
-
-	private static Component repeatText(String repeat, int times) {
-		if ("times".equals(repeat)) {
-			return NpcScreenText.repeatSummary(RepeatMode.TIMES, times);
-		}
-		if ("forever".equals(repeat)) {
-			return Component.translatable(NpcScreenText.repeatSummaryKey(RepeatMode.FOREVER));
-		}
-		return Component.translatable(NpcScreenText.repeatSummaryKey(RepeatMode.ONCE));
 	}
 
 	@Override

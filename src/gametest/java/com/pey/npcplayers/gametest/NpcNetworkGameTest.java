@@ -75,7 +75,7 @@ public class NpcNetworkGameTest {
 	private static Sequence waitSequence(int ticks) {
 		JsonObject params = new JsonObject();
 		params.addProperty("ticks", ticks);
-		return new Sequence(RepeatMode.ONCE, 1, List.of(new Step(id("wait"), params)));
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(new Step(id("wait"), params)));
 	}
 
 	private static JsonObject parse(String json) {
@@ -119,6 +119,11 @@ public class NpcNetworkGameTest {
 				NpcJson.toJson(definition).toString());
 		helper.assertTrue(errors.isEmpty(), "Crear debe funcionar, errores: " + errors);
 		helper.assertTrue(manager.store().get(name) != null, "El NPC debe quedar guardado");
+		helper.assertTrue(manager.store().get(name).sequences().isEmpty(),
+				"Guardar el NPC no guarda secuencias: un NPC nuevo no tiene ninguna");
+		helper.assertTrue(manager.createSequence(name, "Secuencia 1") == null, "Crear la secuencia debe funcionar");
+		helper.assertTrue(manager.saveSequence(name, "Secuencia 1", waitSequence(10)).isEmpty(),
+				"Guardar los pasos debe funcionar");
 
 		JsonObject list = parse(ServerNetHandlers.npcListJson(manager, false));
 		helper.assertFalse(list.get("isOp").getAsBoolean(), "isOp debe reflejar el parámetro");
@@ -141,7 +146,7 @@ public class NpcNetworkGameTest {
 		helper.assertTrue(errors.isEmpty(), "Editar y renombrar debe funcionar, errores: " + errors);
 		helper.assertTrue(manager.store().get(name) == null, "El nombre viejo ya no debe existir");
 		NpcDefinition stored = manager.store().get(renamed);
-		helper.assertTrue(stored != null && stored.sequence().steps().size() == 1,
+		helper.assertTrue(stored != null && stored.selectedSequence().steps().size() == 1,
 				"El NPC renombrado debe conservar el paso");
 
 		errors = ServerNetHandlers.saveNpc(manager, null, null,
@@ -162,7 +167,7 @@ public class NpcNetworkGameTest {
 		helper.assertTrue(preview.get("ok").getAsBoolean(), "La vista previa debe ser válida");
 		helper.assertTrue(renamed.equals(preview.get("suggestedName").getAsString()),
 				"El nombre sugerido debe ser el de la plantilla");
-		helper.assertTrue(preview.getAsJsonArray("unavailableSteps").isEmpty(),
+		helper.assertTrue(preview.get("unavailableSteps").getAsInt() == 0,
 				"La plantilla solo tiene acciones disponibles");
 
 		for (String stale : List.of(renamed, copy, imported)) {

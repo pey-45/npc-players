@@ -10,7 +10,6 @@ import com.pey.npcplayers.client.screen.ui.UiDraw;
 import com.pey.npcplayers.client.screen.ui.UiLayout;
 import com.pey.npcplayers.model.NpcDefinition;
 import com.pey.npcplayers.model.NpcNames;
-import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.store.NpcJson;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -198,15 +197,15 @@ public final class ImportScreen extends NpcScreen {
 			if (this.preview.ok()) {
 				NpcDefinition definition = parseDefinition(this.preview.definitionJson());
 				if (definition != null) {
-					Sequence sequence = definition.sequence() == null ? Sequence.empty() : definition.sequence();
-					Component repeat = NpcScreenText.repeatSummary(sequence.repeat(), sequence.times());
-					this.previewMessage = Component.translatable(
-							"npcplayers.screen.import.valid." + (sequence.steps().size() == 1 ? "one" : "many"),
-							sequence.steps().size(), repeat, NpcScreenText.positionShort(definition.position()));
+					int steps = definition.sequences().stream().mapToInt(sequence -> sequence.steps().size()).sum();
+					this.previewMessage = Component.translatable("npcplayers.screen.import.valid",
+							NpcScreenText.count(definition.sequences().size(), "npcplayers.common.sequences"),
+							NpcScreenText.count(steps, "npcplayers.common.steps"),
+							NpcScreenText.positionShort(definition.position()));
 				} else {
 					this.previewMessage = Component.translatable("npcplayers.screen.import.valid_short");
 				}
-				this.previewWarn = !this.preview.unavailableSteps().isEmpty();
+				this.previewWarn = this.preview.unavailableSteps() > 0;
 			} else {
 				this.previewMessage = this.preview.errorKey().isEmpty()
 						? Component.translatable("npcplayers.screen.import.invalid")
@@ -270,8 +269,8 @@ public final class ImportScreen extends NpcScreen {
 					this.innerWidth - 16, color, messageLines);
 			if (this.previewWarn && this.preview != null) {
 				Component warning = Component.translatable("npcplayers.screen.import.unavailable."
-						+ (this.preview.unavailableSteps().size() == 1 ? "one" : "many"),
-						this.preview.unavailableSteps().size());
+						+ (this.preview.unavailableSteps() == 1 ? "one" : "many"),
+						this.preview.unavailableSteps());
 				graphics.text(this.font, UiDraw.ellipsize(this.font, warning, this.innerWidth - 16),
 						this.innerX + 8, this.noticeY + this.noticeHeight - 12, UiColors.WARN_TEXT);
 			}

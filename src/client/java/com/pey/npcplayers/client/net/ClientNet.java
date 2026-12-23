@@ -14,12 +14,17 @@ import com.pey.npcplayers.net.ImportPreviewS2C;
 import com.pey.npcplayers.net.ManagerOpenS2C;
 import com.pey.npcplayers.net.NpcDetailS2C;
 import com.pey.npcplayers.net.NpcListS2C;
+import com.pey.npcplayers.net.NpcNetwork;
 import com.pey.npcplayers.net.OpenInventoryC2S;
 import com.pey.npcplayers.net.OpenManagerC2S;
 import com.pey.npcplayers.net.RequestDetailC2S;
+import com.pey.npcplayers.net.RequestSequenceC2S;
 import com.pey.npcplayers.net.ResultS2C;
 import com.pey.npcplayers.net.SaveConfigC2S;
 import com.pey.npcplayers.net.SaveNpcC2S;
+import com.pey.npcplayers.net.SaveSequenceC2S;
+import com.pey.npcplayers.net.SequenceOpC2S;
+import com.pey.npcplayers.net.SequenceS2C;
 import com.pey.npcplayers.net.SpawnNpcC2S;
 import com.pey.npcplayers.net.TemplateS2C;
 import java.util.UUID;
@@ -48,7 +53,12 @@ public final class ClientNet {
 			ClientNpcState.notifyListener();
 		});
 		ClientPlayNetworking.registerGlobalReceiver(NpcDetailS2C.TYPE, (payload, context) -> {
-			ClientNpcState.setDetail(payload.definitionJson(), payload.unavailableStepsJson());
+			ClientNpcState.setDetail(payload.definitionJson());
+			ClientNpcState.notifyListener();
+		});
+		ClientPlayNetworking.registerGlobalReceiver(SequenceS2C.TYPE, (payload, context) -> {
+			ClientNpcState.setSequence(payload.requestId(), payload.npc(), payload.sequenceJson(),
+					payload.unavailableStepsJson());
 			ClientNpcState.notifyListener();
 		});
 		ClientPlayNetworking.registerGlobalReceiver(ResultS2C.TYPE, (payload, context) -> {
@@ -111,8 +121,35 @@ public final class ClientNet {
 	}
 
 	public static String control(String name, String op) {
+		return control(name, op, "");
+	}
+
+	/** {@code sequence} solo lo usa «start»; vacío es la elegida. */
+	public static String control(String name, String op, String sequence) {
 		String requestId = requestId();
-		ClientPlayNetworking.send(new ControlC2S(requestId, name, op));
+		ClientPlayNetworking.send(new ControlC2S(requestId, name, op, sequence));
+		return requestId;
+	}
+
+	/** Pide una secuencia completa; vacío es la elegida. Llega a {@link ClientNpcState#sequence}. */
+	public static String requestSequence(String npc, String sequence) {
+		String requestId = requestId();
+		ClientPlayNetworking.send(new RequestSequenceC2S(requestId, npc, sequence));
+		return requestId;
+	}
+
+	public static String saveSequence(String npc, String sequence, String sequenceJson) {
+		String requestId = requestId();
+		if (fits(requestId, sequenceJson)) {
+			ClientPlayNetworking.send(new SaveSequenceC2S(requestId, npc, sequence, sequenceJson));
+		}
+		return requestId;
+	}
+
+	/** create, rename, duplicate, delete o select; {@code arg} es el nombre nuevo al renombrar o duplicar. */
+	public static String sequenceOp(String npc, String op, String sequence, String arg) {
+		String requestId = requestId();
+		ClientPlayNetworking.send(new SequenceOpC2S(requestId, npc, op, sequence, arg));
 		return requestId;
 	}
 
@@ -130,13 +167,17 @@ public final class ClientNet {
 
 	public static String importPreview(String text) {
 		String requestId = requestId();
-		ClientPlayNetworking.send(new ImportPreviewC2S(requestId, text));
+		if (fits(requestId, text)) {
+			ClientPlayNetworking.send(new ImportPreviewC2S(requestId, text));
+		}
 		return requestId;
 	}
 
 	public static String importNpc(String text, @Nullable String newName) {
 		String requestId = requestId();
-		ClientPlayNetworking.send(new ImportC2S(requestId, text, newName == null ? "" : newName));
+		if (fits(requestId, text)) {
+			ClientPlayNetworking.send(new ImportC2S(requestId, text, newName == null ? "" : newName));
+		}
 		return requestId;
 	}
 
@@ -150,6 +191,22 @@ public final class ClientNet {
 		String requestId = requestId();
 		ClientPlayNetworking.send(new SaveConfigC2S(requestId, configJson));
 		return requestId;
+	}
+
+	/**
+	 * Si el texto no cabe en un paquete no se envía: se responde en local con un error. Se hace en el siguiente ciclo
+	 * para que la pantalla ya haya anotado la petición.
+	 */
+	private static boolean fits(String requestId, String text) {
+		if (NpcNetwork.fits(text)) {
+			return true;
+		}
+		Minecraft.getInstance().schedule(() -> {
+			ClientNpcState.setResult(requestId, false,
+					"[{\"field\":\"\",\"key\":\"npcplayers.error.too_large\",\"args\":[]}]");
+			ClientNpcState.notifyListener();
+		});
+		return false;
 	}
 
 	private static String requestId() {

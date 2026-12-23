@@ -18,9 +18,16 @@ public final class ClientNpcState {
 	public record ConfigView(boolean nonOpsAllowed, String prefix, String color) {
 	}
 
+	public record SequenceSummary(String name, int stepCount, String repeat, int times) {
+	}
+
+	/**
+	 * {@code stepIndex}, {@code stepCount}, {@code repeat}, {@code times} y {@code stepSummary} son los de la secuencia
+	 * activa ({@code running}) y, si no hay, los de la elegida ({@code selected}).
+	 */
 	public record NpcSummary(String name, boolean online, String state, int stepIndex, int stepCount, int loop,
 			String repeat, int times, String error, @Nullable SavedPosition position, String stepSummary,
-			int occupiedSlots) {
+			int occupiedSlots, List<SequenceSummary> sequences, String selected, String running) {
 	}
 
 	public record NpcListData(ConfigView config, boolean isOp, int maxPlayers, int players, List<NpcSummary> npcs) {
@@ -33,7 +40,11 @@ public final class ClientNpcState {
 	}
 
 	public record ImportPreviewView(boolean ok, String errorKey, String definitionJson,
-			List<Integer> unavailableSteps, String suggestedName) {
+			int unavailableSteps, String suggestedName) {
+	}
+
+	/** Respuesta a una petición de secuencia; el JSON se lee con {@code NpcJson.sequenceFromJson}. */
+	public record SequenceView(String requestId, String npc, String sequenceJson, List<Integer> unavailableSteps) {
 	}
 
 	private static final int MAX_RESULTS = 32;
@@ -43,7 +54,7 @@ public final class ClientNpcState {
 	private static boolean managerCanUse;
 	private static boolean managerIsOp;
 	private static @Nullable String detailDefinitionJson;
-	private static List<Integer> unavailableSteps = List.of();
+	private static final Map<String, SequenceView> sequences = new LinkedHashMap<>();
 	private static final Map<String, ResultView> results = new LinkedHashMap<>();
 	private static @Nullable ResultView lastResult;
 	private static @Nullable TemplateView template;
@@ -75,8 +86,8 @@ public final class ClientNpcState {
 		return detailDefinitionJson;
 	}
 
-	public static List<Integer> unavailableSteps() {
-		return unavailableSteps;
+	public static @Nullable SequenceView sequence(String requestId) {
+		return sequences.get(requestId);
 	}
 
 	public static @Nullable ResultView result(String requestId) {
@@ -97,7 +108,6 @@ public final class ClientNpcState {
 
 	public static void clearDetail() {
 		detailDefinitionJson = null;
-		unavailableSteps = List.of();
 	}
 
 	public static void clearTemplate() {
@@ -124,7 +134,7 @@ public final class ClientNpcState {
 		managerIsOp = data != null && data.isOp();
 		results.clear();
 		lastResult = null;
-		unavailableSteps = List.of();
+		sequences.clear();
 	}
 
 	static void notifyListener() {
@@ -172,9 +182,16 @@ public final class ClientNpcState {
 		}
 	}
 
-	static void setDetail(String definitionJson, String unavailableStepsJson) {
+	static void setDetail(String definitionJson) {
 		detailDefinitionJson = definitionJson;
-		unavailableSteps = parseIndexes(unavailableStepsJson);
+	}
+
+	static void setSequence(String requestId, String npc, String sequenceJson, String unavailableStepsJson) {
+		sequences.put(requestId,
+				new SequenceView(requestId, npc, sequenceJson, parseIndexes(unavailableStepsJson)));
+		while (sequences.size() > MAX_RESULTS) {
+			sequences.remove(sequences.keySet().iterator().next());
+		}
 	}
 
 	static void setResult(String requestId, boolean ok, String errorsJson) {
@@ -204,7 +221,7 @@ public final class ClientNpcState {
 					bool(root, "ok", false),
 					string(root, "errorKey", ""),
 					definition != null && definition.isJsonObject() ? definition.toString() : "",
-					parseIndexes(root.get("unavailableSteps")),
+					integer(root, "unavailableSteps", 0),
 					string(root, "suggestedName", ""));
 		} catch (RuntimeException e) {
 			importPreview = null;
@@ -233,19 +250,35 @@ public final class ClientNpcState {
 				string(json, "error", ""),
 				position,
 				string(json, "stepSummary", ""),
-				integer(json, "occupiedSlots", -1));
+				integer(json, "occupiedSlots", -1),
+				parseSequences(json.get("sequences")),
+				string(json, "selected", ""),
+				string(json, "running", ""));
+	}
+
+	private static List<SequenceSummary> parseSequences(@Nullable JsonElement element) {
+		if (element == null || !element.isJsonArray()) {
+			return List.of();
+		}
+		List<SequenceSummary> result = new ArrayList<>();
+		for (JsonElement value : element.getAsJsonArray()) {
+			if (value.isJsonObject()) {
+				JsonObject json = value.getAsJsonObject();
+				result.add(new SequenceSummary(string(json, "name", ""), integer(json, "stepCount", 0),
+						string(json, "repeat", "once"), integer(json, "times", 1)));
+			}
+		}
+		return List.copyOf(result);
 	}
 
 	private static List<Integer> parseIndexes(String json) {
+		JsonElement element;
 		try {
-			return parseIndexes(JsonParser.parseString(json));
+			element = JsonParser.parseString(json);
 		} catch (RuntimeException e) {
 			return List.of();
 		}
-	}
-
-	private static List<Integer> parseIndexes(@Nullable JsonElement element) {
-		if (element == null || !element.isJsonArray()) {
+		if (!element.isJsonArray()) {
 			return List.of();
 		}
 		JsonArray array = element.getAsJsonArray();

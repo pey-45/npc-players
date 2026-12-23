@@ -120,7 +120,10 @@ public final class StepParamsScreen extends NpcScreen {
 						.pos(0, 0)
 						.maxWidth(this.formWidth)
 						.selected(Boolean.parseBoolean(value))
-						.onValueChange((checkbox, selected) -> this.updatePreview())
+						.onValueChange((checkbox, selected) -> {
+							this.layout();
+							this.updatePreview();
+						})
 						.build();
 			};
 			if (widget instanceof EditBox box && this.firstEdit == null) {
@@ -264,7 +267,8 @@ public final class StepParamsScreen extends NpcScreen {
 			// Las casillas de texto llevan siempre la etiqueta encima
 			int rowHeight = 20;
 			for (ParamField item : row) {
-				if (this.hasLabelAbove(item)) {
+				// La casilla con campo dependiente reserva el alto del campo, para no moverse al marcarla
+				if (this.hasLabelAbove(item) || item.type() == ParamField.Type.BOOL && this.hasDependents(item)) {
 					rowHeight = 20 + STACKED_LABEL_EXTRA;
 				}
 			}
@@ -307,9 +311,10 @@ public final class StepParamsScreen extends NpcScreen {
 		this.contentBottom = visible.isEmpty() ? this.gridTop : y - ROW_GAP;
 	}
 
-	/** Fila entera: texto, casillas y los selectores que siempre se ven. */
+	/** Fila entera: texto, casillas sueltas y los selectores que siempre se ven. */
 	private boolean isFullRow(ParamField field) {
-		return field.type() == ParamField.Type.TEXT || field.type() == ParamField.Type.BOOL
+		return field.type() == ParamField.Type.TEXT
+				|| field.type() == ParamField.Type.BOOL && !this.hasDependents(field)
 				|| field.type() == ParamField.Type.ENUM && field.showIfKey() == null;
 	}
 

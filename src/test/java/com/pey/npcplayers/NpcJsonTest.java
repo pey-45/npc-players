@@ -45,16 +45,16 @@ class NpcJsonTest {
 		NpcDefinition def = new NpcDefinition(
 				"Granjero",
 				new SavedPosition(124.5, 64.0, -340.25, 90.0F, -10.0F, "minecraft:overworld"),
-				new Sequence(RepeatMode.TIMES, 3, steps),
+				new Sequence("Secuencia 1", RepeatMode.TIMES, 3, steps),
 				UUID.fromString("11111111-2222-3333-4444-555555555555"));
 
 		JsonObject json = NpcJson.toJson(def);
-		assertEquals("times", json.getAsJsonObject("sequence").get("repeat").getAsString());
+		assertEquals("times", json.getAsJsonArray("sequences").get(0).getAsJsonObject().get("repeat").getAsString());
 
 		NpcDefinition decoded = NpcJson.fromJson(json);
 		assertEquals(def, decoded);
-		assertEquals("othermod:custom", decoded.sequence().steps().get(8).action().toString());
-		assertEquals(42, decoded.sequence().steps().get(8).params().get("custom").getAsInt());
+		assertEquals("othermod:custom", decoded.selectedSequence().steps().get(8).action().toString());
+		assertEquals(42, decoded.selectedSequence().steps().get(8).params().get("custom").getAsInt());
 	}
 
 	@Test
@@ -87,7 +87,7 @@ class NpcJsonTest {
 	void sequenceCopyIsDeepAndIndependent() {
 		JsonObject params = new JsonObject();
 		params.addProperty("x", 1);
-		Sequence sequence = new Sequence(RepeatMode.FOREVER, 1,
+		Sequence sequence = new Sequence("Secuencia 1", RepeatMode.FOREVER, 1,
 				List.of(new Step(Identifier.fromNamespaceAndPath("npcplayers", "block"), params)));
 
 		Sequence copy = sequence.copy();

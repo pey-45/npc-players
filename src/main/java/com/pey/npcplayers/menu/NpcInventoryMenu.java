@@ -9,7 +9,6 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -63,23 +62,33 @@ public final class NpcInventoryMenu extends AbstractContainerMenu {
 
 		for (int i = 0; i < 4; i++) {
 			this.addSlot(new ArmorSlot(npcContainer, this.owner, ARMOR_SLOTS[i], 39 - i, 8, 8 + i * 18,
-					ARMOR_ICONS[i]));
+					ARMOR_ICONS[i]) {
+				@Override
+				public boolean mayPlace(ItemStack stack) {
+					return !remote && super.mayPlace(stack);
+				}
+
+				@Override
+				public boolean mayPickup(Player player) {
+					return !remote && super.mayPickup(player);
+				}
+
+				@Override
+				public boolean isHighlightable() {
+					return !remote;
+				}
+			});
 		}
 
-		this.addSlot(new Slot(npcContainer, 40, 77, 62) {
-			@Override
-			public @Nullable Identifier getNoItemIcon() {
-				return InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD;
-			}
-		});
+		this.addSlot(new NpcSlot(npcContainer, 40, 77, 62, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD));
 
 		for (int row = 0; row < 3; row++) {
 			for (int column = 0; column < 9; column++) {
-				this.addSlot(new Slot(npcContainer, 9 + row * 9 + column, 8 + column * 18, 84 + row * 18));
+				this.addSlot(new NpcSlot(npcContainer, 9 + row * 9 + column, 8 + column * 18, 84 + row * 18, null));
 			}
 		}
 		for (int column = 0; column < 9; column++) {
-			this.addSlot(new Slot(npcContainer, column, 8 + column * 18, 142));
+			this.addSlot(new NpcSlot(npcContainer, column, 8 + column * 18, 142, null));
 		}
 
 		if (!remote) {
@@ -156,29 +165,14 @@ public final class NpcInventoryMenu extends AbstractContainerMenu {
 	@Override
 	public ItemStack quickMoveStack(Player player, int slotIndex) {
 		Slot slot = this.slots.get(slotIndex);
-		if (!slot.hasItem()) {
+		if (this.remote || !slot.hasItem()) {
 			return ItemStack.EMPTY;
 		}
 		ItemStack stack = slot.getItem();
 		ItemStack clicked = stack.copy();
 
 		if (slotIndex < NPC_SLOTS) {
-			if (this.remote) {
-				// A distancia Mayús + clic solo reordena dentro del NPC; nunca pasa nada al jugador.
-				if (slotIndex < 5) {
-					if (!this.moveItemStackTo(stack, 5, NPC_SLOTS, false)) {
-						return ItemStack.EMPTY;
-					}
-				} else if (this.moveToArmorSlot(player, stack)) {
-					// Se ha equipado en la armadura del NPC.
-				} else if (slotIndex < 32) {
-					if (!this.moveItemStackTo(stack, 32, NPC_SLOTS, false)) {
-						return ItemStack.EMPTY;
-					}
-				} else if (!this.moveItemStackTo(stack, 5, 32, false)) {
-					return ItemStack.EMPTY;
-				}
-			} else if (!this.moveItemStackTo(stack, NPC_SLOTS, this.slots.size(), true)) {
+			if (!this.moveItemStackTo(stack, NPC_SLOTS, this.slots.size(), true)) {
 				return ItemStack.EMPTY;
 			}
 		} else if (this.moveToArmorSlot(player, stack)) {
@@ -211,35 +205,49 @@ public final class NpcInventoryMenu extends AbstractContainerMenu {
 		return this.moveItemStackTo(stack, target, target + 1, false);
 	}
 
+	/** A distancia solo se mira: ningún clic, arrastre ni tecla hace nada. */
 	@Override
 	public void clicked(int slotIndex, int buttonNum, ContainerInput containerInput, Player player) {
-		if (this.remote) {
-			// A distancia nada puede salir del NPC ni entrar desde el jugador: se ignoran soltar (Q),
-			// intercambiar con la barra u otra mano del jugador (1-9 y F), clonar (clic central) y
-			// cualquier clic fuera de las ranuras del NPC (incluido soltar fuera de la ventana). Arrastrar
-			// para repartir sí vale: empieza y acaba con la ranura -999 pero solo reparte entre ranuras del NPC.
-			boolean dragEdge = containerInput == ContainerInput.QUICK_CRAFT && slotIndex == SLOT_CLICKED_OUTSIDE;
-			if (!dragEdge && (slotIndex < 0 || slotIndex >= NPC_SLOTS)) {
-				return;
-			}
-			if (containerInput == ContainerInput.THROW || containerInput == ContainerInput.SWAP
-					|| containerInput == ContainerInput.CLONE) {
-				return;
-			}
+		if (!this.remote) {
+			super.clicked(slotIndex, buttonNum, containerInput, player);
 		}
-		super.clicked(slotIndex, buttonNum, containerInput, player);
 	}
 
+	/** La rueda sobre un saco tampoco puede tocar los objetos del NPC. */
 	@Override
-	public void removed(Player player) {
-		if (this.remote && !player.level().isClientSide() && this.owner instanceof NpcPlayer npc) {
-			// Lo que quede en el cursor vuelve al NPC antes de que vanilla lo meta en el inventario del jugador.
-			ItemStack carried = this.getCarried();
-			if (!carried.isEmpty()) {
-				this.setCarried(ItemStack.EMPTY);
-				npc.getInventory().placeItemBackInInventory(carried, Prediction.SERVER_ONLY);
-			}
+	public void setSelectedBundleItemIndex(int slotIndex, int selectedItemIndex) {
+		if (!this.remote) {
+			super.setSelectedBundleItemIndex(slotIndex, selectedItemIndex);
 		}
-		super.removed(player);
+	}
+
+	/** Ranura del NPC: a distancia no deja coger ni poner, y no se resalta. */
+	private final class NpcSlot extends Slot {
+		private final @Nullable Identifier emptyIcon;
+
+		private NpcSlot(Container container, int slot, int x, int y, @Nullable Identifier emptyIcon) {
+			super(container, slot, x, y);
+			this.emptyIcon = emptyIcon;
+		}
+
+		@Override
+		public boolean mayPlace(ItemStack stack) {
+			return !NpcInventoryMenu.this.remote;
+		}
+
+		@Override
+		public boolean mayPickup(Player player) {
+			return !NpcInventoryMenu.this.remote;
+		}
+
+		@Override
+		public boolean isHighlightable() {
+			return !NpcInventoryMenu.this.remote;
+		}
+
+		@Override
+		public @Nullable Identifier getNoItemIcon() {
+			return this.emptyIcon;
+		}
 	}
 }

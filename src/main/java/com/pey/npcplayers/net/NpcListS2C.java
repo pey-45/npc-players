@@ -13,11 +13,11 @@ public record NpcListS2C(String json) implements CustomPacketPayload {
 			CustomPacketPayload.codec(NpcListS2C::write, NpcListS2C::new);
 
 	private NpcListS2C(FriendlyByteBuf input) {
-		this(input.readUtf(NpcNetwork.MAX_STRING));
+		this(input.readUtf(NpcNetwork.MAX_LARGE));
 	}
 
 	private void write(FriendlyByteBuf output) {
-		output.writeUtf(this.json, NpcNetwork.MAX_STRING);
+		output.writeUtf(this.json, NpcNetwork.MAX_LARGE);
 	}
 
 	@Override

@@ -106,7 +106,7 @@ public class NpcBehaviorGameTest {
 	}
 
 	private static Sequence once(Step... steps) {
-		return new Sequence(RepeatMode.ONCE, 1, List.of(steps));
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(steps));
 	}
 
 	private static Step waitStep(int ticks) {
@@ -268,7 +268,7 @@ public class NpcBehaviorGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F, once(moveStep("east", 4.0, "walk")), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.succeedWhen(() -> {
 				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Aún no ha terminado: " + runner.state());
 				int walked = npc.getStats().getValue(Stats.CUSTOM.get(Stats.WALK_ONE_CM));
@@ -302,7 +302,7 @@ public class NpcBehaviorGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F, once(moveStep("east", 5.0, "sprint")), npc -> {
 			helper.assertTrue(npc.gameMode.getGameModeForPlayer() == GameType.SURVIVAL,
 					"El NPC debe aparecer en SURVIVAL, está en " + npc.gameMode.getGameModeForPlayer());
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(200, () -> {
 				helper.assertTrue(npc.getFoodData().getFoodLevel() == 20,
 						"La comida debe seguir en 20, es " + npc.getFoodData().getFoodLevel());
@@ -345,7 +345,7 @@ public class NpcBehaviorGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, once(new Step(MARCA_ID, new JsonObject())), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(5, () -> {
 				helper.assertTrue(MARCA_EJECUTADA.get(), "La acción registrada con la API debe ejecutarse");
 				helper.assertTrue(runner.state() == NpcRunState.STOPPED,
@@ -369,9 +369,9 @@ public class NpcBehaviorGameTest {
 
 			TemplateCodec.DecodeResult decoded = TemplateCodec.decode(template);
 			helper.assertTrue(decoded.ok(), "La plantilla debe decodificarse");
-			helper.assertTrue(TemplateCodec.unavailableSteps(decoded.def()).equals(List.of(1)),
+			helper.assertTrue(TemplateCodec.unavailableSteps(decoded.def().selectedSequence()).equals(List.of(1)),
 					"El paso desconocido debe figurar en el índice 1: "
-							+ TemplateCodec.unavailableSteps(decoded.def()));
+							+ TemplateCodec.unavailableSteps(decoded.def().selectedSequence()));
 
 			List<FieldError> errors = ServerNetHandlers.importNpc(manager, null, template, name);
 			helper.assertTrue(errors.isEmpty(), "Importar la plantilla debe funcionar: " + errors);
@@ -381,7 +381,7 @@ public class NpcBehaviorGameTest {
 			helper.assertTrue(result.success(), "El NPC importado debe aparecer: " + result.errorKey());
 			SequenceRunner runner = manager.runner(result.player());
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager.startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager.startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(10, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED,
 						"El runner debe pausarse con un paso desconocido, estado " + runner.state());
@@ -409,19 +409,19 @@ public class NpcBehaviorGameTest {
 
 			TemplateCodec.DecodeResult decoded = TemplateCodec.decode(template);
 			helper.assertTrue(decoded.ok(), "La plantilla debe decodificarse");
-			helper.assertTrue(TemplateCodec.unavailableSteps(decoded.def()).equals(List.of(1)),
+			helper.assertTrue(TemplateCodec.unavailableSteps(decoded.def().selectedSequence()).equals(List.of(1)),
 					"El paso desconocido debe figurar en el índice 1: "
-							+ TemplateCodec.unavailableSteps(decoded.def()));
+							+ TemplateCodec.unavailableSteps(decoded.def().selectedSequence()));
 
 			// Se guarda la definición decodificada directamente en el store (sin importar) para comprobar
 			// qué hace el runner al llegar al paso desconocido.
-			manager.store().put(new NpcDefinition(name, position, decoded.def().sequence(), null));
+			manager.store().put(new NpcDefinition(name, position, decoded.def().selectedSequence(), null));
 			SpawnResult result = manager.spawn(name, null);
 			helper.assertTrue(result.success(), "El NPC con el paso desconocido debe aparecer: "
 					+ result.errorKey());
 			SequenceRunner runner = manager.runner(result.player());
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager.startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager.startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(10, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED,
 						"El runner debe pausarse con un paso desconocido, estado " + runner.state());
@@ -443,7 +443,7 @@ public class NpcBehaviorGameTest {
 			NpcManager manager = manager(helper);
 			SequenceRunner runner = manager.runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager.startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager.startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.assertTrue(runner.state() == NpcRunState.RUNNING, "Debe estar en marcha");
 
 			helper.assertTrue(manager.delete(name) == null, "Borrar un NPC en marcha debe funcionar");
@@ -466,7 +466,7 @@ public class NpcBehaviorGameTest {
 			NpcManager manager = manager(helper);
 			SequenceRunner runner = manager.runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager.startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager.startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.assertTrue(runner.state() == NpcRunState.RUNNING, "Debe estar en marcha");
 
 			helper.assertTrue(manager.despawn(name), "Desconectar debe encontrar al NPC conectado");

@@ -85,9 +85,10 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	}
 
 	private void prepareMessage() {
+		int sequences = this.summary.sequences().size();
 		Component message = Component.translatable(
-				"npcplayers.screen.delete.message." + (this.summary.stepCount() == 1 ? "one" : "many"),
-				this.summary.stepCount());
+				"npcplayers.screen.delete.message." + (sequences == 0 ? "zero" : sequences == 1 ? "one" : "many"),
+				sequences);
 		String raw = message.getString();
 		int split = raw.indexOf(". ");
 		if (split >= 0) {

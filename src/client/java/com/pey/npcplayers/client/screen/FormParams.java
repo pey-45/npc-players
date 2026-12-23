@@ -18,7 +18,8 @@ public final class FormParams {
 		if (field.showIfKey() == null) {
 			return true;
 		}
-		if (!field.showIfValues().contains(values.get(field.showIfKey()))) {
+		String selected = values.get(field.showIfKey());
+		if (selected == null || !field.showIfValues().contains(selected)) {
 			return false;
 		}
 		for (ParamField other : fields) {

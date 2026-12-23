@@ -90,7 +90,7 @@ public class NpcActionsGameTest {
 	}
 
 	private static Sequence once(Step... steps) {
-		return new Sequence(RepeatMode.ONCE, 1, List.of(steps));
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(steps));
 	}
 
 	private static Step waitStep(int ticks) {
@@ -157,7 +157,7 @@ public class NpcActionsGameTest {
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, once(waitStep(20)), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
 			helper.assertTrue(runner != null, "El NPC debe tener un runner");
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(5, () -> helper.assertTrue(runner.state() == NpcRunState.RUNNING,
 					"Debe estar en marcha, no " + runner.state()));
 			helper.runAfterDelay(60, () -> {
@@ -175,7 +175,7 @@ public class NpcActionsGameTest {
 		BlockPos absoluteStart = helper.absolutePos(start);
 		onFree(helper, name, start, -90.0F, once(moveStep("east", 3.0)), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			// Se comprueba en cuanto termina la secuencia, sin depender de cuántos ticks tarde.
 			helper.succeedWhen(() -> {
 				helper.assertTrue(runner.state() != NpcRunState.PAUSED, "No debe pausarse, error " + runner.error());
@@ -197,7 +197,7 @@ public class NpcActionsGameTest {
 		String name = "ActStuck";
 		onFree(helper, name, new BlockPos(2, 2, 4), -90.0F, once(moveStep("east", 3.0)), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(180, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.PAUSED, "Debe pausarse, estado " + runner.state());
 				helper.assertTrue("npcplayers.error.run.stuck".equals(runner.error()),
@@ -221,7 +221,7 @@ public class NpcActionsGameTest {
 					SequenceRunner runner = manager(helper).runner(npc);
 					// Las estadísticas se guardan por jugador entre ejecuciones: se compara con el valor previo.
 					int minedBefore = npc.getStats().getValue(Stats.BLOCK_MINED.get(Blocks.DIRT));
-					helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+					helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 					helper.runAfterDelay(220, () -> {
 						helper.assertTrue(helper.getBlockState(relativeTarget).isAir(),
 								"El bloque debe ser aire, es " + helper.getBlockState(relativeTarget));
@@ -248,7 +248,7 @@ public class NpcActionsGameTest {
 					npc.getInventory().setSelectedSlot(0);
 					npc.getInventory().setItem(0, new ItemStack(Items.DIRT, 4));
 					SequenceRunner runner = manager(helper).runner(npc);
-					helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+					helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 					helper.runAfterDelay(60, () -> {
 						helper.assertTrue(helper.getBlockState(relativeTarget).is(Blocks.DIRT),
 								"Debe aparecer tierra, es " + helper.getBlockState(relativeTarget));
@@ -264,7 +264,7 @@ public class NpcActionsGameTest {
 		ground(helper);
 		String name = "ActSlot";
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, once(inventoryStep("select_slot", 3)), npc -> {
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(30, () -> {
 				helper.assertTrue(npc.getInventory().getSelectedSlot() == 2,
 						"La ranura debe ser 2, es " + npc.getInventory().getSelectedSlot());
@@ -277,10 +277,10 @@ public class NpcActionsGameTest {
 	public void repeatsTimes(GameTestHelper helper) {
 		ground(helper);
 		String name = "ActRepeat";
-		Sequence sequence = new Sequence(RepeatMode.TIMES, 3, List.of(waitStep(1)));
+		Sequence sequence = new Sequence("Secuencia 1", RepeatMode.TIMES, 3, List.of(waitStep(1)));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(40, () -> {
 				helper.assertTrue(runner.loop() == 3, "Deben ser 3 vueltas, son " + runner.loop());
 				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Debe terminar, estado " + runner.state());
@@ -296,7 +296,7 @@ public class NpcActionsGameTest {
 		Sequence sequence = once(waitStep(30), waitStep(30));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(40, () -> {
 				helper.assertTrue(runner.stepIndex() == 1, "Debe ir por el paso 1, va por " + runner.stepIndex());
 				helper.assertTrue(manager(helper).pauseRun(name) == null, "pauseRun debe funcionar");
@@ -317,7 +317,7 @@ public class NpcActionsGameTest {
 		String name = "ActChat";
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, once(chatCommandStep("say hola")), npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(40, () -> {
 				helper.assertTrue(runner.state() == NpcRunState.STOPPED, "Debe terminar, estado " + runner.state());
 				finish(helper, name);
@@ -332,11 +332,11 @@ public class NpcActionsGameTest {
 		String name = "ActOnce";
 		String chatMarker = "npcplayers-once-chat";
 		String commandMarker = "npcplayers-once-command";
-		Sequence sequence = new Sequence(RepeatMode.TIMES, 2, List.of(
+		Sequence sequence = new Sequence("Secuencia 1", RepeatMode.TIMES, 2, List.of(
 				waitStep(2), chatMessageStep(chatMarker), chatCommandStep("me " + commandMarker)));
 		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, sequence, npc -> {
 			SequenceRunner runner = manager(helper).runner(npc);
-			helper.assertTrue(manager(helper).startRun(name) == null, "startRun debe aceptar la secuencia");
+			helper.assertTrue(manager(helper).startRun(name, null) == null, "startRun debe aceptar la secuencia");
 			helper.runAfterDelay(30, () -> {
 				int chats = CHAT_MESSAGES.getOrDefault(chatMarker, 0);
 				int commands = CHAT_MESSAGES.getOrDefault(commandMarker, 0);

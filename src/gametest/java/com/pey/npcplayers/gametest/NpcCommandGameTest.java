@@ -105,29 +105,29 @@ public class NpcCommandGameTest {
 
 		server.getCommands().performPrefixedCommand(console, "npc repeat " + name + " times 3");
 		definition = manager.store().get(name);
-		helper.assertTrue(definition != null && definition.sequence().repeat() == RepeatMode.TIMES
-						&& definition.sequence().times() == 3,
+		helper.assertTrue(definition != null && definition.selectedSequence().repeat() == RepeatMode.TIMES
+						&& definition.selectedSequence().times() == 3,
 				"repeat times 3 debe guardarse");
 
 		server.getCommands().performPrefixedCommand(console,
 				"npc step add " + name + " {\"action\":\"npcplayers:wait\",\"params\":{\"ticks\":5}}");
 		definition = manager.store().get(name);
-		helper.assertTrue(definition != null && definition.sequence().steps().size() == 1,
+		helper.assertTrue(definition != null && definition.selectedSequence().steps().size() == 1,
 				"step add debe añadir un paso");
 		helper.assertTrue(Identifier.fromNamespaceAndPath("npcplayers", "wait")
-						.equals(definition.sequence().steps().get(0).action()),
+						.equals(definition.selectedSequence().steps().get(0).action()),
 				"El paso añadido debe ser la acción wait");
 
 		server.getCommands().performPrefixedCommand(console, "npc rename " + name + " " + renamed);
 		helper.assertTrue(manager.store().get(name) == null, "El nombre viejo ya no debe existir");
 		definition = manager.store().get(renamed);
 		helper.assertTrue(definition != null, "rename debe guardar el nombre nuevo");
-		helper.assertTrue(definition.sequence().steps().size() == 1, "rename debe conservar los pasos");
+		helper.assertTrue(definition.selectedSequence().steps().size() == 1, "rename debe conservar los pasos");
 
 		server.getCommands().performPrefixedCommand(console, "npc duplicate " + renamed + " " + copy);
 		NpcDefinition duplicate = manager.store().get(copy);
 		helper.assertTrue(duplicate != null, "duplicate debe crear la copia");
-		helper.assertTrue(duplicate.sequence().steps().size() == 1, "La copia debe conservar los pasos");
+		helper.assertTrue(duplicate.selectedSequence().steps().size() == 1, "La copia debe conservar los pasos");
 
 		server.getCommands().performPrefixedCommand(console, "npc export " + renamed);
 		helper.assertTrue(manager.store().get(renamed) != null, "export no debe borrar el NPC");
@@ -136,7 +136,7 @@ public class NpcCommandGameTest {
 		server.getCommands().performPrefixedCommand(console, "npc import " + template + " " + imported);
 		NpcDefinition importedDefinition = manager.store().get(imported);
 		helper.assertTrue(importedDefinition != null, "import debe crear el NPC");
-		helper.assertTrue(importedDefinition.sequence().steps().size() == 1, "import debe conservar los pasos");
+		helper.assertTrue(importedDefinition.selectedSequence().steps().size() == 1, "import debe conservar los pasos");
 		helper.assertTrue(importedDefinition.position() != null
 						&& helper.getLevel().dimension().identifier().toString()
 								.equals(importedDefinition.position().dimension()),

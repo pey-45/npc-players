@@ -26,7 +26,7 @@ class TemplateCodecTest {
 		return new NpcDefinition(
 				"Pescador",
 				new SavedPosition(10.5, 62.0, -8.25, 45.0F, 5.0F, "minecraft:overworld"),
-				new Sequence(RepeatMode.TIMES, 2, List.of(
+				new Sequence("Secuencia 1", RepeatMode.TIMES, 2, List.of(
 						new Step(Identifier.fromNamespaceAndPath("npcplayers", "wait"), params))),
 				UUID.fromString("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"));
 	}
@@ -45,7 +45,7 @@ class TemplateCodecTest {
 		assertNull(result.def().owner());
 		assertEquals(original.name(), result.def().name());
 		assertEquals(original.position(), result.def().position());
-		assertEquals(original.sequence(), result.def().sequence());
+		assertEquals(original.selectedSequence(), result.def().selectedSequence());
 	}
 
 	@Test
@@ -56,7 +56,7 @@ class TemplateCodecTest {
 
 	@Test
 	void rejectsOtherVersions() {
-		assertEquals("npcplayers.error.template.bad_version", TemplateCodec.decode("npcplantilla:v2:AAAA").errorKey());
+		assertEquals("npcplayers.error.template.bad_version", TemplateCodec.decode("npcplantilla:v3:AAAA").errorKey());
 		assertEquals("npcplayers.error.template.bad_version", TemplateCodec.decode("npcplantilla:").errorKey());
 	}
 
@@ -78,12 +78,12 @@ class TemplateCodecTest {
 		NpcDefinition def = new NpcDefinition(
 				"Guardia",
 				new SavedPosition(0, 64, 0, 0, 0, "minecraft:overworld"),
-				new Sequence(RepeatMode.ONCE, 1, List.of(
+				new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(
 						new Step(Identifier.fromNamespaceAndPath("npcplayers", "move"), params.deepCopy()),
 						new Step(Identifier.fromNamespaceAndPath("othermod", "unknown"), params.deepCopy()),
 						new Step(Identifier.fromNamespaceAndPath("npcplayers", "wait"), params.deepCopy()))),
 				null);
 
-		assertEquals(List.of(1), TemplateCodec.unavailableSteps(def));
+		assertEquals(List.of(1), TemplateCodec.unavailableSteps(def.selectedSequence()));
 	}
 }

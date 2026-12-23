@@ -25,7 +25,7 @@ class NpcStoreTest {
 		return new NpcDefinition(
 				name,
 				new SavedPosition(1, 2, 3, 0, 0, "minecraft:overworld"),
-				new Sequence(RepeatMode.ONCE, 1, List.of()),
+				new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of()),
 				null);
 	}
 

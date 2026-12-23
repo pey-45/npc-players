@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 
-/** Agacharse o saltar en el sitio durante unos ticks; con 1 tick, un solo salto. */
+/** Agacharse o saltar en el sitio durante unos ticks (o sin límite); con 1 tick, un solo salto. */
 public final class PoseAction implements NpcAction {
 	private static final List<String> OPS = List.of("sneak", "jump");
 
@@ -24,6 +24,7 @@ public final class PoseAction implements NpcAction {
 	public JsonObject defaultParams() {
 		JsonObject params = new JsonObject();
 		params.addProperty("op", "sneak");
+		params.addProperty("unlimited", false);
 		params.addProperty("durationTicks", 20);
 		return params;
 	}
@@ -32,7 +33,8 @@ public final class PoseAction implements NpcAction {
 	public List<ParamField> fields() {
 		return List.of(
 				ParamField.choice("op", "sneak", "jump"),
-				ParamField.integer("durationTicks")
+				ParamField.bool("unlimited"),
+				ParamField.integer("durationTicks").showIf("unlimited", "false")
 		);
 	}
 
@@ -40,6 +42,9 @@ public final class PoseAction implements NpcAction {
 	public Component describe(JsonObject params) {
 		String op = Params.getString(params, "op", "sneak");
 		int ticks = Params.getInt(params, "durationTicks", 20);
+		if (Params.getBool(params, "unlimited", false)) {
+			return Component.translatable("npcplayers.step.pose." + (op.equals("jump") ? "jump" : "sneak") + "_unlimited");
+		}
 		if (op.equals("jump") && ticks == 1) {
 			return Component.translatable("npcplayers.step.pose.jump_once");
 		}
@@ -52,8 +57,8 @@ public final class PoseAction implements NpcAction {
 		if (!Params.oneOf(Params.getString(params, "op", "sneak"), OPS)) {
 			return "npcplayers.error.pose.op";
 		}
-		int ticks = Params.getInt(params, "durationTicks", 20);
-		return ticks < 1 || ticks > 72000 ? "npcplayers.error.pose.duration" : null;
+		boolean invalid = !Params.getBool(params, "unlimited", false) && Params.getInt(params, "durationTicks", 20) < 1;
+		return invalid ? "npcplayers.error.pose.duration" : null;
 	}
 
 	@Override
@@ -63,7 +68,8 @@ public final class PoseAction implements NpcAction {
 	@Override
 	public StepResult tick(ActionContext ctx, JsonObject params) {
 		// Se mantiene la tecla durante los ticks pedidos y se suelta al siguiente, para que el último cuente
-		if (ctx.ticksInStep() > Params.getInt(params, "durationTicks", 20)) {
+		if (!Params.getBool(params, "unlimited", false)
+				&& ctx.ticksInStep() > Params.getInt(params, "durationTicks", 20)) {
 			ctx.input().releaseAll();
 			return StepResult.DONE;
 		}

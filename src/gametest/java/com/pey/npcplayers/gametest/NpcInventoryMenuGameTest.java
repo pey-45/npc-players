@@ -12,6 +12,7 @@ import com.pey.npcplayers.net.ServerNetHandlers;
 import com.pey.npcplayers.npc.NpcManager;
 import com.pey.npcplayers.npc.NpcPlayer;
 import com.pey.npcplayers.npc.SpawnResult;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,9 +22,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -45,7 +47,7 @@ public class NpcInventoryMenuGameTest {
 	private static Sequence waitSequence(int ticks) {
 		JsonObject params = new JsonObject();
 		params.addProperty("ticks", ticks);
-		return new Sequence(RepeatMode.ONCE, 1, List.of(new Step(id("wait"), params)));
+		return new Sequence("Secuencia 1", RepeatMode.ONCE, 1, List.of(new Step(id("wait"), params)));
 	}
 
 	private static void ground(GameTestHelper helper) {
@@ -101,145 +103,63 @@ public class NpcInventoryMenuGameTest {
 		return total;
 	}
 
+	/** Copia del inventario completo para comprobar que nada cambia. */
+	private static List<String> snapshot(Container inventory) {
+		List<String> slots = new ArrayList<>();
+		for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+			ItemStack stack = inventory.getItem(slot);
+			slots.add(stack.getCount() + " " + stack.getItem() + " " + stack.getComponentsPatch());
+		}
+		return slots;
+	}
+
 	@GameTest(maxTicks = TIMEOUT)
-	public void remoteBlocksLeavingItems(GameTestHelper helper) {
+	public void remoteChangesNothing(GameTestHelper helper) {
 		ground(helper);
 		String name = "MenuRemoteBlock";
 		BlockPos at = new BlockPos(2, 2, 4);
 		onFree(helper, name, at, 0.0F, waitSequence(200), npc -> {
 			npc.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 4));
-			ServerPlayer viewer = mockViewer(helper, npc, GameType.CREATIVE);
-			viewer.getInventory().setItem(0, new ItemStack(Items.STONE, 3));
-			NpcInventoryMenu.open(viewer, npc, true);
-			NpcInventoryMenu menu = (NpcInventoryMenu) viewer.containerMenu;
-			helper.assertTrue(menu.isRemote(), "El menú debe estar en modo a distancia");
-			helper.assertTrue(menu.npcEntityId() == npc.getId(), "Debe llevar el id del NPC");
-
-			// Q (soltar)
-			menu.clicked(5, 0, ContainerInput.THROW, viewer);
-			helper.assertTrue(npc.getInventory().getItem(9).is(Items.DIAMOND)
-					&& npc.getInventory().getItem(9).getCount() == 4, "Q no debe sacar objetos del NPC");
-
-			// Tecla numérica 1 sobre la ranura 5: intercambiaría con la barra del jugador.
-			menu.clicked(5, 0, ContainerInput.SWAP, viewer);
-			helper.assertTrue(npc.getInventory().getItem(9).is(Items.DIAMOND)
-					&& npc.getInventory().getItem(9).getCount() == 4, "La tecla 1 no debe tocar al NPC");
-			helper.assertTrue(viewer.getInventory().getItem(0).is(Items.STONE)
-					&& viewer.getInventory().getItem(0).getCount() == 3, "La tecla 1 no debe tocar al jugador");
-
-			// F (otra mano) sobre la ranura 5.
-			menu.clicked(5, 40, ContainerInput.SWAP, viewer);
-			helper.assertTrue(npc.getInventory().getItem(9).is(Items.DIAMOND), "F no debe sacar objetos del NPC");
-			helper.assertTrue(viewer.getInventory().getItem(40).isEmpty(), "F no debe dar objetos al jugador");
-
-			// Clic central en creativo: clonaría el objeto en el cursor.
-			menu.clicked(5, 0, ContainerInput.CLONE, viewer);
-			helper.assertTrue(menu.getCarried().isEmpty(), "El clic central no debe coger objetos");
-
-			// Soltar fuera de la ventana (-999).
-			menu.setCarried(new ItemStack(Items.STONE, 2));
-			menu.clicked(-999, 0, ContainerInput.PICKUP, viewer);
-			helper.assertTrue(menu.getCarried().is(Items.STONE) && menu.getCarried().getCount() == 2,
-					"Soltar fuera no debe tirar el objeto del cursor");
-			menu.setCarried(ItemStack.EMPTY);
-
-			// Ranura que no existe en este menú.
-			menu.clicked(NpcInventoryMenu.NPC_SLOTS, 0, ContainerInput.PICKUP, viewer);
-			helper.assertTrue(npc.getInventory().getItem(9).is(Items.DIAMOND), "El NPC debe conservar sus objetos");
-			helper.assertTrue(countItem(viewer, Items.DIAMOND) == 0, "El jugador no debe recibir nada");
-			helper.assertTrue(helper.getEntities(EntityTypes.ITEM, at, 4.0).isEmpty(),
-					"No debe caer ningún objeto al suelo");
-			finish(helper);
-		});
-	}
-
-	@GameTest(maxTicks = TIMEOUT)
-	public void remoteDragSplitsInsideNpc(GameTestHelper helper) {
-		ground(helper);
-		String name = "MenuRemoteDrag";
-		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(200), npc -> {
-			ServerPlayer viewer = mockViewer(helper, npc, GameType.SURVIVAL);
-			NpcInventoryMenu.open(viewer, npc, true);
-			NpcInventoryMenu menu = (NpcInventoryMenu) viewer.containerMenu;
-			// Arrastrar con el botón izquierdo 4 diamantes sobre las ranuras 10 y 11 del NPC (6 y 7 del menú)
-			menu.setCarried(new ItemStack(Items.DIAMOND, 4));
-			menu.clicked(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, AbstractContainerMenu.getQuickcraftMask(0, 0),
-					ContainerInput.QUICK_CRAFT, viewer);
-			menu.clicked(6, AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, viewer);
-			menu.clicked(7, AbstractContainerMenu.getQuickcraftMask(1, 0), ContainerInput.QUICK_CRAFT, viewer);
-			menu.clicked(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, AbstractContainerMenu.getQuickcraftMask(2, 0),
-					ContainerInput.QUICK_CRAFT, viewer);
-			helper.assertTrue(npc.getInventory().getItem(10).getCount() == 2 && npc.getInventory().getItem(11).getCount() == 2,
-					"Arrastrar a distancia debe repartir entre ranuras del NPC");
-			helper.assertTrue(menu.getCarried().isEmpty(), "El cursor debe quedar vacío");
-			finish(helper);
-		});
-	}
-
-	@GameTest(maxTicks = TIMEOUT)
-	public void remoteClosingReturnsCarriedToNpc(GameTestHelper helper) {
-		ground(helper);
-		String name = "MenuRemoteClose";
-		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(200), npc -> {
-			npc.getInventory().setItem(9, new ItemStack(Items.DIAMOND, 5));
-			ServerPlayer viewer = mockViewer(helper, npc, GameType.SURVIVAL);
-			NpcInventoryMenu.open(viewer, npc, true);
-			NpcInventoryMenu menu = (NpcInventoryMenu) viewer.containerMenu;
-
-			menu.clicked(5, 0, ContainerInput.PICKUP, viewer);
-			helper.assertTrue(menu.getCarried().is(Items.DIAMOND) && menu.getCarried().getCount() == 5,
-					"Coger debe llevar los diamantes al cursor");
-			helper.assertTrue(npc.getInventory().getItem(9).isEmpty(),
-					"La ranura del NPC debe quedar vacía al coger");
-
-			menu.removed(viewer);
-			helper.assertTrue(menu.getCarried().isEmpty(), "Al cerrar el cursor debe quedar vacío");
-			int inNpc = 0;
-			for (int slot = 0; slot < npc.getInventory().getContainerSize(); slot++) {
-				ItemStack stack = npc.getInventory().getItem(slot);
-				if (stack.is(Items.DIAMOND)) {
-					inNpc += stack.getCount();
-				}
-			}
-			helper.assertTrue(inNpc == 5, "Al cerrar los diamantes deben volver al NPC, hay " + inNpc);
-			helper.assertTrue(viewer.getInventory().isEmpty(), "El jugador que mira no debe recibir nada");
-			finish(helper);
-		});
-	}
-
-	@GameTest(maxTicks = TIMEOUT)
-	public void remoteQuickMoveStaysInsideNpc(GameTestHelper helper) {
-		ground(helper);
-		String name = "MenuRemoteMove";
-		onFree(helper, name, new BlockPos(2, 2, 4), 0.0F, waitSequence(200), npc -> {
-			npc.getInventory().setItem(9, new ItemStack(Items.DIRT, 3));
 			npc.getInventory().setItem(10, new ItemStack(Items.DIAMOND_HELMET));
 			npc.getInventory().setItem(1, new ItemStack(Items.STICK, 2));
-			ServerPlayer viewer = mockViewer(helper, npc, GameType.SURVIVAL);
-			NpcInventoryMenu.open(viewer, npc, true);
-			NpcInventoryMenu menu = (NpcInventoryMenu) viewer.containerMenu;
+			npc.getInventory().setItem(38, new ItemStack(Items.IRON_CHESTPLATE));
+			npc.getInventory().setItem(40, new ItemStack(Items.SHIELD));
+			List<String> before = snapshot(npc.getInventory());
+			for (GameType mode : new GameType[] {GameType.SURVIVAL, GameType.CREATIVE}) {
+				ServerPlayer viewer = mockViewer(helper, npc, mode);
+				viewer.getInventory().clearContent();
+				viewer.getInventory().setItem(0, new ItemStack(Items.STONE, 3));
+				List<String> own = snapshot(viewer.getInventory());
+				NpcInventoryMenu.open(viewer, npc, true);
+				NpcInventoryMenu menu = (NpcInventoryMenu) viewer.containerMenu;
+				helper.assertTrue(menu.isRemote(), "El menú debe estar en modo a distancia");
+				helper.assertTrue(menu.npcEntityId() == npc.getId(), "Debe llevar el id del NPC");
 
-			// Fila -> barra del NPC.
-			menu.clicked(5, 0, ContainerInput.QUICK_MOVE, viewer);
-			helper.assertTrue(npc.getInventory().getItem(9).isEmpty(), "La fila debe quedar vacía");
-			ItemStack moved = npc.getInventory().getItem(0);
-			helper.assertTrue(moved.is(Items.DIRT) && moved.getCount() == 3,
-					"La tierra debe pasar a la barra del NPC, es " + moved);
-
-			// Fila con casco -> hueco de casco del NPC.
-			menu.clicked(6, 0, ContainerInput.QUICK_MOVE, viewer);
-			helper.assertTrue(npc.getInventory().getItem(10).isEmpty(), "La fila del casco debe quedar vacía");
-			helper.assertTrue(npc.getInventory().getItem(39).is(Items.DIAMOND_HELMET),
-					"El casco debe equiparse en el NPC");
-
-			// Barra -> filas del NPC.
-			menu.clicked(33, 0, ContainerInput.QUICK_MOVE, viewer);
-			helper.assertTrue(npc.getInventory().getItem(1).isEmpty(), "La barra debe quedar vacía");
-			helper.assertTrue(npc.getInventory().getItem(9).is(Items.STICK)
-					&& npc.getInventory().getItem(9).getCount() == 2, "El palo debe pasar a las filas del NPC");
-
-			helper.assertTrue(viewer.getInventory().isEmpty(), "El jugador que mira no debe recibir nada");
-			helper.assertTrue(menu.getCarried().isEmpty(), "El cursor debe quedar vacío");
+				// Todas las ranuras (y fuera de la ventana) con todos los tipos de clic y de botón
+				for (int slot = -999; slot < NpcInventoryMenu.NPC_SLOTS + 2; slot = slot == -999 ? -1 : slot + 1) {
+					for (ContainerInput input : ContainerInput.values()) {
+						for (int button : new int[] {0, 1, 2, 4, 5, 6, 40}) {
+							menu.clicked(slot, button, input, viewer);
+						}
+					}
+				}
+				for (int slot = 0; slot < menu.slots.size(); slot++) {
+					helper.assertTrue(menu.quickMoveStack(viewer, slot).isEmpty(), "Mayús + clic no debe mover");
+					Slot menuSlot = menu.slots.get(slot);
+					helper.assertFalse(menuSlot.mayPickup(viewer), "No se puede coger de la ranura " + slot);
+					helper.assertFalse(menuSlot.mayPlace(new ItemStack(Items.DIAMOND_HELMET)),
+							"No se puede poner en la ranura " + slot);
+					helper.assertFalse(menuSlot.isHighlightable(), "La ranura no debe resaltarse");
+				}
+				helper.assertTrue(menu.getCarried().isEmpty(), "El cursor debe quedar vacío");
+				menu.removed(viewer);
+				helper.assertTrue(before.equals(snapshot(npc.getInventory())),
+						"El inventario del NPC no debe cambiar: " + snapshot(npc.getInventory()));
+				helper.assertTrue(own.equals(snapshot(viewer.getInventory())), "El del jugador tampoco");
+				viewer.containerMenu = viewer.inventoryMenu;
+			}
+			helper.assertTrue(helper.getEntities(EntityTypes.ITEM, at, 4.0).isEmpty(),
+					"No debe caer ningún objeto al suelo");
 			finish(helper);
 		});
 	}

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.pey.npcplayers.action.ParamField;
+import com.pey.npcplayers.action.builtin.ClickAction;
 import com.pey.npcplayers.action.builtin.MoveAction;
 import com.pey.npcplayers.client.screen.FormParams;
 import com.pey.npcplayers.client.screen.NpcScreenText;
@@ -55,6 +56,39 @@ class ClientScreenLogicTest {
 		assertEquals(179.0F, SavedPosition.normalizeYaw(179.0F), 0.0001F);
 		assertEquals(-179.0F, SavedPosition.normalizeYaw(181.0F), 0.0001F);
 		assertEquals(0.0F, SavedPosition.normalizePitch(0.0F), 0.0001F);
+	}
+
+	@Test
+	void hiddenDurationDoesNotBlockTheForm() {
+		ClickAction click = new ClickAction();
+		Map<String, String> values = new HashMap<>();
+		values.put("button", "attack");
+		values.put("frequency", "continuous");
+		values.put("unlimited", "false");
+		values.put("durationTicks", "texto");
+		values.put("interval", "texto");
+		assertNull(FormParams.build(click, values));
+
+		values.put("unlimited", "true");
+		JsonObject params = FormParams.build(click, values);
+		assertNotNull(params);
+		assertTrue(params.get("unlimited").getAsBoolean());
+		assertNull(click.validate(params));
+
+		// Con «Una vez» se ocultan la casilla y los ticks, aunque los ticks dependan de la casilla
+		values.put("frequency", "once");
+		values.put("unlimited", "false");
+		ParamField ticks = click.fields().stream().filter(field -> field.key().equals("durationTicks")).findFirst()
+				.orElseThrow();
+		assertFalse(FormParams.visible(click.fields(), ticks, values));
+		assertNotNull(FormParams.build(click, values));
+
+		MoveAction move = new MoveAction();
+		values = new HashMap<>(Map.of("mode", "ticks", "unlimited", "true", "durationTicks", "x", "blocks", "x",
+				"direction", "left"));
+		params = FormParams.build(move, values);
+		assertNotNull(params);
+		assertEquals("left", params.get("direction").getAsString());
 	}
 
 	@Test

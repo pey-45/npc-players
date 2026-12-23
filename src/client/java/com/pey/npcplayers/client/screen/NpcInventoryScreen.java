@@ -15,6 +15,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.entity.Pose;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -26,7 +27,8 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	private static final Identifier HOTBAR_SELECTION = Identifier.withDefaultNamespace("hud/hotbar_selection");
 	private static final int PANEL_COLOR = 0xFFC6C6C6;
 	private static final int LABEL_COLOR = 0xFF404040;
-	private static final int HINT_COLOR = 0xFF555555;
+	/** Velo del color de la ranura sobre los objetos a distancia. */
+	private static final int REMOTE_VEIL = 0x738B8B8B;
 	private static final int TEXT_AREA_X = 98;
 	private static final int TEXT_AREA_WIDTH = 72;
 
@@ -121,21 +123,32 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	@Override
 	protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
 		// «Inventario de [NPC] X» partido en líneas; sin sombra, como las etiquetas de vanilla
-		int y = this.labelLines(graphics, this.title, 8, LABEL_COLOR, 3);
-		if (this.menu.isRemote()) {
-			this.labelLines(graphics, Component.translatable("npcplayers.inventory.remote_hint"), y + 4, HINT_COLOR, 3);
-		} else {
+		this.labelLines(graphics, this.title, 8, LABEL_COLOR, 3);
+		if (!this.menu.isRemote()) {
 			graphics.text(this.font, this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY,
 					LABEL_COLOR, false);
 		}
 	}
 
-	private int labelLines(GuiGraphicsExtractor graphics, Component text, int y, int color, int maxLines) {
+	private void labelLines(GuiGraphicsExtractor graphics, Component text, int y, int color, int maxLines) {
 		List<FormattedCharSequence> lines = this.font.split(text, TEXT_AREA_WIDTH);
 		for (int i = 0; i < lines.size() && i < maxLines; i++) {
 			graphics.text(this.font, lines.get(i), TEXT_AREA_X, y, color, false);
 			y += 9;
 		}
-		return y;
+	}
+
+	@Override
+	protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
+		super.extractSlot(graphics, slot, mouseX, mouseY);
+		if (this.menu.isRemote()) {
+			graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, REMOTE_VEIL);
+		}
+	}
+
+	/** A distancia la rueda no cambia la selección de los sacos. */
+	@Override
+	public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+		return !this.menu.isRemote() && super.mouseScrolled(x, y, scrollX, scrollY);
 	}
 }

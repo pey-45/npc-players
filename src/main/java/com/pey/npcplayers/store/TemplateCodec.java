@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.pey.npcplayers.action.ActionRegistry;
 import com.pey.npcplayers.model.NpcDefinition;
+import com.pey.npcplayers.model.Sequence;
 import com.pey.npcplayers.model.Step;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -14,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 /** Codificación de plantillas de NPC (R28): prefijo + Base64 URL-safe sin relleno. */
 public final class TemplateCodec {
-	public static final String PREFIX = "npcplantilla:v1:";
+	public static final String PREFIX = "npcplantilla:v2:";
 	private static final String SCHEME = "npcplantilla:";
 	private static final String ERROR_NOT_TEMPLATE = "npcplayers.error.template.not_template";
 	private static final String ERROR_BAD_VERSION = "npcplayers.error.template.bad_version";
@@ -46,7 +47,8 @@ public final class TemplateCodec {
 		}
 		String rest = trimmed.substring(SCHEME.length());
 		int colon = rest.indexOf(':');
-		if (colon <= 0 || !rest.substring(0, colon).equals("v1")) {
+		String version = colon <= 0 ? "" : rest.substring(0, colon);
+		if (!version.equals("v1") && !version.equals("v2")) {
 			return new DecodeResult(null, ERROR_BAD_VERSION);
 		}
 		String payload = rest.substring(colon + 1);
@@ -57,24 +59,30 @@ public final class TemplateCodec {
 				return new DecodeResult(null, ERROR_CORRUPT);
 			}
 			NpcDefinition def = NpcJson.fromJson(element.getAsJsonObject());
-			return new DecodeResult(new NpcDefinition(def.name(), def.position(), def.sequence(), null), null);
+			return new DecodeResult(new NpcDefinition(def.name(), def.position(), def.sequences(), def.selected(), null), null);
 		} catch (RuntimeException e) {
 			return new DecodeResult(null, ERROR_CORRUPT);
 		}
 	}
 
-	/** Índices de pasos cuya acción no está registrada. */
-	public static List<Integer> unavailableSteps(NpcDefinition def) {
+	/** Índices de los pasos de la secuencia cuya acción no está registrada. */
+	public static List<Integer> unavailableSteps(Sequence sequence) {
 		List<Integer> result = new ArrayList<>();
-		if (def == null || def.sequence() == null) {
-			return result;
-		}
-		List<Step> steps = def.sequence().steps();
+		List<Step> steps = sequence.steps();
 		for (int i = 0; i < steps.size(); i++) {
 			if (ActionRegistry.get(steps.get(i).action()) == null) {
 				result.add(i);
 			}
 		}
 		return result;
+	}
+
+	/** Pasos no disponibles sumando todas las secuencias. */
+	public static int unavailableStepCount(NpcDefinition def) {
+		int count = 0;
+		for (Sequence sequence : def.sequences()) {
+			count += unavailableSteps(sequence).size();
+		}
+		return count;
 	}
 }

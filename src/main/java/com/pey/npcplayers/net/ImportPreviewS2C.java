@@ -13,11 +13,11 @@ public record ImportPreviewS2C(String json) implements CustomPacketPayload {
 			CustomPacketPayload.codec(ImportPreviewS2C::write, ImportPreviewS2C::new);
 
 	private ImportPreviewS2C(FriendlyByteBuf input) {
-		this(input.readUtf(NpcNetwork.MAX_STRING));
+		this(input.readUtf(NpcNetwork.MAX_LARGE));
 	}
 
 	private void write(FriendlyByteBuf output) {
-		output.writeUtf(this.json, NpcNetwork.MAX_STRING);
+		output.writeUtf(this.json, NpcNetwork.MAX_LARGE);
 	}
 
 	@Override

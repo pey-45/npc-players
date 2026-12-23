@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.jspecify.annotations.Nullable;
@@ -78,7 +79,11 @@ public final class ManagerViewers {
 		if (!force && json.equals(this.lastSent.get(player.getUUID()))) {
 			return;
 		}
-		ServerNetHandlers.send(player, new NpcListS2C(json));
+		if (NpcNetwork.fits(json)) {
+			ServerNetHandlers.send(player, new NpcListS2C(json));
+		} else {
+			player.sendSystemMessage(Component.translatable("npcplayers.error.too_large"));
+		}
 		this.lastSent.put(player.getUUID(), json);
 	}
 }

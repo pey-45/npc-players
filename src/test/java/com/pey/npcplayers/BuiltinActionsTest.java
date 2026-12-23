@@ -10,6 +10,7 @@ import com.pey.npcplayers.action.builtin.ClickAction;
 import com.pey.npcplayers.action.builtin.InventoryAction;
 import com.pey.npcplayers.action.builtin.LookAction;
 import com.pey.npcplayers.action.builtin.MoveAction;
+import com.pey.npcplayers.action.builtin.PoseAction;
 import com.pey.npcplayers.action.builtin.UnrecordedAction;
 import com.pey.npcplayers.action.builtin.WaitAction;
 import java.util.List;
@@ -278,8 +279,7 @@ class BuiltinActionsTest {
 		assertNull(action.validate(action.defaultParams()));
 		assertEquals("npcplayers.step.wait", describeKey(action, action.defaultParams()));
 		assertEquals("npcplayers.error.wait.ticks", action.validate(with(action.defaultParams(), "ticks", 0)));
-		assertEquals("npcplayers.error.wait.ticks", action.validate(with(action.defaultParams(), "ticks", 72001)));
-		assertNull(action.validate(with(action.defaultParams(), "ticks", 72000)));
+		assertNull(action.validate(with(action.defaultParams(), "ticks", 72001)));
 	}
 
 	@Test
@@ -319,7 +319,51 @@ class BuiltinActionsTest {
 
 		ParamField mode = fields.stream().filter(field -> field.key().equals("mode")).findFirst().orElseThrow();
 		assertEquals(ParamField.Type.ENUM, mode.type());
-		assertEquals(List.of("blocks", "coordinate"), mode.options());
+		assertEquals(List.of("blocks", "ticks", "coordinate"), mode.options());
+	}
+
+	@Test
+	void walkForTicksValidatesAndDescribes() {
+		MoveAction action = new MoveAction();
+		JsonObject params = with(action.defaultParams(), "mode", "ticks");
+		assertNull(action.validate(params));
+		assertEquals("npcplayers.step.move.ticks", describeKey(action, params));
+		assertEquals("npcplayers.step.move.ticks_relative", describeKey(action, with(params, "direction", "back")));
+		assertEquals("npcplayers.error.move.duration", action.validate(with(params, "durationTicks", 0)));
+		assertNull(action.validate(with(params, "durationTicks", 1_000_000)));
+		with(params, "durationTicks", 0);
+		assertNull(action.validate(with(params, "unlimited", true)));
+		assertEquals("npcplayers.step.move.unlimited_relative", describeKey(action, params));
+		assertEquals("npcplayers.step.move.unlimited", describeKey(action, with(params, "direction", "north")));
+	}
+
+	@Test
+	void unlimitedSkipsDurationAndChangesDescription() {
+		WaitAction wait = new WaitAction();
+		JsonObject params = with(with(wait.defaultParams(), "ticks", 0), "unlimited", true);
+		assertNull(wait.validate(params));
+		assertEquals("npcplayers.step.wait_unlimited", describeKey(wait, params));
+
+		PoseAction pose = new PoseAction();
+		params = with(pose.defaultParams(), "durationTicks", 0);
+		assertEquals("npcplayers.error.pose.duration", pose.validate(params));
+		assertNull(pose.validate(with(pose.defaultParams(), "durationTicks", 72001)));
+		with(params, "unlimited", true);
+		assertNull(pose.validate(params));
+		assertEquals("npcplayers.step.pose.sneak_unlimited", describeKey(pose, params));
+		assertEquals("npcplayers.step.pose.jump_unlimited", describeKey(pose, with(params, "op", "jump")));
+
+		ClickAction click = new ClickAction();
+		for (String frequency : List.of("continuous", "interval")) {
+			params = with(with(click.defaultParams(), "frequency", frequency), "durationTicks", 0);
+			assertEquals("npcplayers.error.click.duration", click.validate(params));
+			with(params, "unlimited", true);
+			assertNull(click.validate(params));
+			assertEquals("npcplayers.step.click." + frequency + "_unlimited", describeKey(click, params));
+		}
+		// Con «Una vez» la casilla no cuenta
+		assertEquals("npcplayers.step.click.once",
+				describeKey(click, with(click.defaultParams(), "unlimited", true)));
 	}
 
 	@Test

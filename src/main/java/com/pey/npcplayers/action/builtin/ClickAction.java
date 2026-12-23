@@ -45,6 +45,7 @@ public final class ClickAction implements NpcAction {
 		params.addProperty("button", "use");
 		params.addProperty("frequency", "once");
 		params.addProperty("interval", 20);
+		params.addProperty("unlimited", false);
 		params.addProperty("durationTicks", 200);
 		return params;
 	}
@@ -54,8 +55,9 @@ public final class ClickAction implements NpcAction {
 		return List.of(
 				ParamField.choice("button", "attack", "use"),
 				ParamField.choice("frequency", "once", "continuous", "interval", "until_broken"),
-				// Duración antes que intervalo: al pasar de «Sin parar» a «Cada N ticks» no se mueve
-				ParamField.integer("durationTicks").showIf("frequency", "continuous", "interval"),
+				// Duración antes que intervalo: al pasar de «Continua» a «Cada N ticks» no se mueve
+				ParamField.bool("unlimited").showIf("frequency", "continuous", "interval"),
+				ParamField.integer("durationTicks").showIf("unlimited", "false"),
 				ParamField.integer("interval").showIf("frequency", "interval")
 		);
 	}
@@ -64,7 +66,9 @@ public final class ClickAction implements NpcAction {
 	public Component describe(JsonObject params) {
 		String frequency = Params.getString(params, "frequency", "once");
 		String button = Params.getString(params, "button", "use");
-		return Component.translatable("npcplayers.step.click." + frequency,
+		boolean unlimited = (frequency.equals("continuous") || frequency.equals("interval"))
+				&& Params.getBool(params, "unlimited", false);
+		return Component.translatable("npcplayers.step.click." + frequency + (unlimited ? "_unlimited" : ""),
 				Params.translated("npcplayers.button." + button),
 				Params.getInt(params, "interval", 20),
 				Params.getInt(params, "durationTicks", 200));
@@ -87,6 +91,7 @@ public final class ClickAction implements NpcAction {
 			return "npcplayers.error.click.interval";
 		}
 		if ((frequency.equals("continuous") || frequency.equals("interval"))
+				&& !Params.getBool(params, "unlimited", false)
 				&& Params.getInt(params, "durationTicks", 200) < 1) {
 			return "npcplayers.error.click.duration";
 		}
@@ -111,13 +116,14 @@ public final class ClickAction implements NpcAction {
 		if (frequency.equals("until_broken")) {
 			return attackUntilBroken(ctx);
 		}
+		boolean unlimited = Params.getBool(params, "unlimited", false);
 		int duration = Params.getInt(params, "durationTicks", 200);
 		int tick = ctx.ticksInStep();
 		int interval = frequency.equals("interval") ? Params.getInt(params, "interval", 20) : 1;
-		if (tick <= duration && tick % interval == 0) {
+		if ((unlimited || tick <= duration) && tick % interval == 0) {
 			click(ctx, button);
 		}
-		if (tick >= duration) {
+		if (!unlimited && tick >= duration) {
 			releaseUsing(ctx);
 			ctx.input().abortMining();
 			return StepResult.DONE;
