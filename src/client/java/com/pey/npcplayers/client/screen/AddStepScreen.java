@@ -89,8 +89,8 @@ public final class AddStepScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		super.extractRenderState(graphics);
 		UiLayout.Area area = this.content(UiLayout.FORM_WIDTH);
 		int infoY = this.infoY;
 		this.drawHeader(graphics, this.title, null);
@@ -101,7 +101,7 @@ public final class AddStepScreen extends NpcScreen {
 		graphics.centeredText(this.font, shown, this.width / 2, UiLayout.TITLE_Y + 12, UiColors.TEXT_SECONDARY);
 
 		UiDraw.panel(graphics, area.x(), infoY, area.width(), INFO_HEIGHT);
-		ActionButton info = this.infoButton(mouseX, mouseY);
+		ActionButton info = this.infoButton(graphics.mouseX(), graphics.mouseY());
 		if (info != null) {
 			int textX = area.x() + 7;
 			int textWidth = area.width() - 14;
@@ -160,13 +160,13 @@ public final class AddStepScreen extends NpcScreen {
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+		public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 			int x = this.getX();
 			int y = this.getContentY();
 			for (ActionButton button : this.buttons) {
 				button.setX(x);
 				button.setY(y);
-				button.extractRenderState(graphics, mouseX, mouseY, a);
+				button.extractRenderState(graphics);
 				x += button.getWidth() + ACTION_GAP;
 			}
 		}

@@ -240,7 +240,7 @@ public final class ImportScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		this.layout();
 		UiLayout.Area area = this.content(UiLayout.WIDE_WIDTH);
 		if (this.inputBox != null) {
@@ -249,7 +249,7 @@ public final class ImportScreen extends NpcScreen {
 			graphics.outline(this.inputBox.getX(), this.inputBox.getY(), this.inputBox.getWidth(),
 					this.inputBox.getHeight(), UiColors.INPUT_BORDER);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		this.drawHeader(graphics, this.title, null);
 		this.drawHeaderError(graphics, this.title, this.generalError, UiLayout.WIDE_WIDTH);
 		Component pasteHint = Component.translatable("npcplayers.screen.import.paste_hint");

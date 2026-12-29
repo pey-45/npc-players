@@ -130,7 +130,7 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		if (this.runningHeight > 0) {
 			UiDraw.notice(graphics, this.colX, this.runningY, this.colWidth, this.runningHeight,
 					UiColors.WARN_GLASS, UiColors.WARN_BORDER);
@@ -139,7 +139,7 @@ public final class ConfirmDeleteScreen extends NpcScreen {
 			UiDraw.notice(graphics, this.colX, this.inventoryY, this.colWidth, this.inventoryHeight,
 					UiColors.WARN_GLASS, UiColors.WARN_BORDER);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		graphics.centeredText(this.font, UiDraw.ellipsize(this.font, this.title, this.colWidth), this.width / 2,
 				this.titleY, UiColors.TEXT);
 		int y = this.messageY;

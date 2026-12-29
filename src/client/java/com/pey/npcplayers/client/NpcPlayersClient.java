@@ -8,7 +8,9 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.core.WritableRegistry;
 import net.minecraft.resources.Identifier;
 
 public class NpcPlayersClient implements ClientModInitializer {
@@ -17,7 +19,8 @@ public class NpcPlayersClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		ClientNet.register();
-		MenuScreens.register(NpcMenus.INVENTORY, NpcInventoryScreen::new);
+		MenuScreens.register((WritableRegistry<MenuScreens.ScreenConstructor<?, ?>>) BuiltInClientRegistries.MENU_SCREEN,
+				NpcMenus.INVENTORY, NpcInventoryScreen::new);
 		KeyMapping.Category category = KeyMapping.Category.register(
 				Identifier.fromNamespaceAndPath("npcplayers", "main"));
 		openManager = KeyMappingHelper.registerKeyMapping(new KeyMapping(

@@ -92,10 +92,10 @@ public final class ExportScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		UiDraw.panel(graphics, this.innerX, this.textY, this.innerWidth, this.textHeight);
 		graphics.outline(this.innerX, this.textY, this.innerWidth, this.textHeight, UiColors.INPUT_BORDER);
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		this.drawHeader(graphics, this.title, null);
 		UiDraw.wrapped(graphics, this.font, Component.translatable("npcplayers.screen.export.explain"),
 				this.innerX, this.explainY, this.innerWidth, UiColors.TEXT_SUBTITLE, 3);

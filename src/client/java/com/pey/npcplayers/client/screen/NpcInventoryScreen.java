@@ -4,13 +4,13 @@ import com.pey.npcplayers.client.net.ClientNet;
 import com.pey.npcplayers.menu.NpcInventoryMenu;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.resources.Identifier;
@@ -52,7 +52,11 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	protected void init() {
 		super.init();
 		// En ventanas muy bajas la parte superior no debe salirse por encima de la pantalla.
-		this.topPos = Math.max(0, this.topPos);
+		if (this.topPos < 0) {
+			this.topPos = 0;
+			// Las ranuras se colocan en super.init() con la posición anterior
+			this.updateSlotWidgets();
+		}
 		if (this.manager != null) {
 			this.addRenderableWidget(Button.builder(Component.translatable("npcplayers.common.back"),
 					button -> this.onClose())
@@ -77,17 +81,17 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	}
 
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		super.extractBackground(graphics, mouseX, mouseY, a);
+	public void extractBackground(GuiGraphicsExtractor graphics) {
+		super.extractBackground(graphics);
 		int xo = this.leftPos;
 		int yo = this.topPos;
 		if (this.menu.isRemote()) {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY_LOCATION, xo, yo, 0.0F, 0.0F,
+			graphics.blit(GuiPipeline.TEXTURED, INVENTORY_LOCATION, xo, yo, 0.0F, 0.0F,
 					this.imageWidth, this.imageHeight, 256, 256);
 		} else {
-			graphics.blit(RenderPipelines.GUI_TEXTURED, INVENTORY_LOCATION, xo, yo, 0.0F, 0.0F,
+			graphics.blit(GuiPipeline.TEXTURED, INVENTORY_LOCATION, xo, yo, 0.0F, 0.0F,
 					this.imageWidth, NpcInventoryMenu.VIEWER_TOP, 256, 256);
-			graphics.blit(RenderPipelines.GUI_TEXTURED, CONTAINER_BACKGROUND, xo, yo + NpcInventoryMenu.VIEWER_TOP,
+			graphics.blit(GuiPipeline.TEXTURED, CONTAINER_BACKGROUND, xo, yo + NpcInventoryMenu.VIEWER_TOP,
 					0.0F, 126.0F, this.imageWidth, 96, 256, 256);
 		}
 		// Tapa la rejilla 2×2, la flecha y el resultado de la mesa de crafteo de la textura.
@@ -96,13 +100,13 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 		// Ranura activa de la barra del NPC: el mismo recuadro que la barra de vanilla, bajo los objetos
 		int selected = this.menu.selectedSlot();
 		if (selected >= 0 && selected <= 8) {
-			graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HOTBAR_SELECTION, xo + 8 + selected * 18 - 4, yo + 142 - 4,
+			graphics.blitSprite(GuiPipeline.TEXTURED, HOTBAR_SELECTION, xo + 8 + selected * 18 - 4, yo + 142 - 4,
 					24, 23);
 		}
 
 		Entity entity = this.minecraft.level == null ? null : this.minecraft.level.getEntity(this.menu.npcEntityId());
 		if (entity instanceof LivingEntity living) {
-			extractModel(graphics, xo + 26, yo + 8, xo + 75, yo + 78, mouseX, mouseY, living);
+			extractModel(graphics, xo + 26, yo + 8, xo + 75, yo + 78, graphics.mouseX(), graphics.mouseY(), living);
 		} else {
 			this.drawOutOfSight(graphics, xo, yo);
 		}
@@ -151,7 +155,7 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	}
 
 	@Override
-	protected void extractLabels(GuiGraphicsExtractor graphics, int xm, int ym) {
+	protected void extractLabels(GuiGraphicsExtractor graphics) {
 		// «Inventario de [NPC] X» partido en líneas; sin sombra, como las etiquetas de vanilla
 		this.labelLines(graphics, this.title, 8, LABEL_COLOR, 3);
 		if (!this.menu.isRemote()) {
@@ -169,10 +173,14 @@ public final class NpcInventoryScreen extends AbstractContainerScreen<NpcInvento
 	}
 
 	@Override
-	protected void extractSlot(GuiGraphicsExtractor graphics, Slot slot, int mouseX, int mouseY) {
-		super.extractSlot(graphics, slot, mouseX, mouseY);
+	protected void extractSlots(GuiGraphicsExtractor graphics) {
+		super.extractSlots(graphics);
 		if (this.menu.isRemote()) {
-			graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, REMOTE_VEIL);
+			for (Slot slot : this.menu.slots) {
+				int x = this.leftPos + slot.x;
+				int y = this.topPos + slot.y;
+				graphics.fill(x, y, x + 16, y + 16, REMOTE_VEIL);
+			}
 		}
 	}
 

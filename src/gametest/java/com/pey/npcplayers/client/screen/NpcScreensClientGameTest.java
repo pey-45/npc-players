@@ -180,7 +180,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	private static void assertButtonTextsFit(ClientGameTestContext context) {
 		context.runOnClient(client -> {
 			for (GuiEventListener child : client.gui.screen().children()) {
-				if (child instanceof Button button && button.visible
+				if (child instanceof Button button && button.isVisible()
 						&& client.font.width(button.getMessage()) > button.getWidth() - 4) {
 					throw new AssertionError("Texto recortado en «" + button.getMessage().getString() + "»: "
 							+ client.font.width(button.getMessage()) + " px en " + button.getWidth());
@@ -200,14 +200,14 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		AbstractWidget interval = paramWidget(context, "interval");
 		ScreenRectangle box = checkbox.getRectangle();
 		ScreenRectangle below = interval.getRectangle();
-		if (!duration.visible || box.top() != duration.getRectangle().top()) {
+		if (!duration.isVisible() || box.top() != duration.getRectangle().top()) {
 			throw new AssertionError("La casilla debe estar en la fila de la duración");
 		}
 		for (boolean marked : new boolean[] {true, false}) {
 			// El cuadro de la casilla está a la izquierda
 			clickLogical(context, box.left() + 8, box.top() + box.height() / 2.0);
 			context.waitTicks(2);
-			if (((Checkbox) checkbox).selected() != marked || duration.visible == marked) {
+			if (((Checkbox) checkbox).selected() != marked || duration.isVisible() == marked) {
 				throw new AssertionError("La casilla «Sin límite» no oculta o muestra la duración");
 			}
 			if (!checkbox.getRectangle().equals(box) || !interval.getRectangle().equals(below)) {
@@ -240,10 +240,10 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				context.waitTicks(1);
 				Screen before = context.computeOnClient(client -> client.gui.screen());
 				Button button = findButton(before, Component.translatable(key).getString());
-				if (button == null || !button.visible || !button.active) {
+				if (button == null || !button.isVisible() || !button.active) {
 					continue;
 				}
-				assertRoutesTo(before, button, key);
+				assertRoutesTo(context, before, button, key);
 				clickWidget(context, button);
 				Screen after = context.computeOnClient(client -> client.gui.screen());
 				if (after == null) {
@@ -275,7 +275,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				continue;
 			}
 			labels.add(card instanceof AbstractWidget widget ? widget.getMessage().getString() : "tarjeta");
-			assertRoutesTo(screen, card, "Añadir paso " + index);
+			assertRoutesTo(context, screen, card, "Añadir paso " + index);
 			clickWidget(context, card);
 			if (!context.computeOnClient(client -> client.gui.screen() instanceof StepParamsScreen)) {
 				throw new AssertionError("La tarjeta «" + labels.getLast() + "» no abrió sus parámetros");
@@ -287,7 +287,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		Screen screen = context.computeOnClient(client -> client.gui.screen());
 		Button cancel = findButton(screen, Component.translatable("npcplayers.common.cancel").getString());
 		if (cancel != null) {
-			assertRoutesTo(screen, cancel, "Cancelar de Añadir paso");
+			assertRoutesTo(context, screen, cancel, "Cancelar de Añadir paso");
 			clickWidget(context, cancel);
 		}
 		LOGGER.info("Añadir paso: {} tarjetas y Cancelar reciben el clic", labels.size());
@@ -324,7 +324,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 				if (!list.getRectangle().containsPoint((int) cx, (int) cy)) {
 					continue;
 				}
-				assertRoutesTo(screen, button, "Secuencia fila " + row + " icono " + icon);
+				assertRoutesTo(context, screen, button, "Secuencia fila " + row + " icono " + icon);
 				Sequence before = sequenceOf(screen);
 				int count = before.steps().size();
 				clickWidget(context, button);
@@ -377,7 +377,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		if (button == null || !button.active) {
 			throw new AssertionError("Falta el botón «" + key + "» del editor de secuencia");
 		}
-		assertRoutesTo(screen, button, key);
+		assertRoutesTo(context, screen, button, key);
 		clickWidget(context, button);
 		Screen after = context.computeOnClient(client -> client.gui.screen());
 		if (opensScreen) {
@@ -506,7 +506,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			int listWidth = Math.max(128, Math.min(330, area.width() * 38 / 100));
 			int detailX = area.x() + listWidth + 10;
 			for (GuiEventListener child : screen.children()) {
-				if (!(child instanceof Button button) || !button.visible) {
+				if (!(child instanceof Button button) || !button.isVisible()) {
 					continue;
 				}
 				ScreenRectangle rectangle = button.getRectangle();
@@ -563,17 +563,17 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		if (resume == null || !resume.active || cancel == null || !cancel.active) {
 			throw new AssertionError("Reanudar/Cancelar siguen desactivados tras seleccionar el NPC en pausa");
 		}
-		if (despawn == null || !despawn.visible || !despawn.active) {
+		if (despawn == null || !despawn.isVisible() || !despawn.active) {
 			throw new AssertionError("Desconectar no se activó tras seleccionar el NPC en pausa");
 		}
 
 		clickListRow(context, screen, 3);
 		screen = context.computeOnClient(client -> client.gui.screen());
 		Button spawn = findButton(screen, Component.translatable("npcplayers.screen.manager.spawn").getString());
-		if (spawn == null || !spawn.visible || !spawn.active) {
+		if (spawn == null || !spawn.isVisible() || !spawn.active) {
 			throw new AssertionError("Aparecer no se activó tras seleccionar el NPC desconectado");
 		}
-		assertRoutesTo(screen, spawn, "Aparecer");
+		assertRoutesTo(context, screen, spawn, "Aparecer");
 		clickWidget(context, spawn);
 		if (!context.computeOnClient(client -> client.gui.screen() instanceof SpawnDialogScreen)) {
 			throw new AssertionError("Aparecer no abrió el diálogo de aparición");
@@ -1339,7 +1339,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 		if (button == null) {
 			throw new AssertionError("No se encontró el botón «" + key + "» activo en el gestor");
 		}
-		assertRoutesTo(screen, button, key);
+		assertRoutesTo(context, screen, button, key);
 		clickWidget(context, button);
 		context.waitTicks(2);
 	}
@@ -1349,7 +1349,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			return null;
 		}
 		Button button = findButton(screen, Component.translatable(key).getString());
-		return button != null && button.visible && button.active ? button : null;
+		return button != null && button.isVisible() && button.active ? button : null;
 	}
 
 	// --- Ayudas de ratón y widgets ---------------------------------------------
@@ -1366,7 +1366,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			throw new AssertionError("No existe la fila " + index + " del gestor");
 		}
 		GuiEventListener row = list.children().get(index);
-		assertRoutesTo(screen, row, "fila " + index);
+		assertRoutesTo(context, screen, row, "fila " + index);
 		clickWidget(context, row);
 		context.waitTicks(1);
 	}
@@ -1419,7 +1419,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 	}
 
 	/** Recorre la misma ruta que ContainerEventHandler.getChildAt hasta el widget objetivo. */
-	private static void assertRoutesTo(Screen screen, GuiEventListener target, String label) {
+	private static void assertRoutesTo(ClientGameTestContext context, Screen screen, GuiEventListener target, String label) {
 		ScreenRectangle rectangle = target.getRectangle();
 		double x = rectangle.left() + rectangle.width() / 2.0;
 		double y = rectangle.top() + rectangle.height() / 2.0;
@@ -1428,7 +1428,7 @@ public final class NpcScreensClientGameTest implements FabricClientGameTest {
 			if (!(current instanceof ContainerEventHandler container)) {
 				break;
 			}
-			GuiEventListener child = container.getChildAt(x, y).orElse(null);
+			GuiEventListener child = context.computeOnClient(client -> container.getChildAt(x, y).orElse(null));
 			if (child == null) {
 				break;
 			}

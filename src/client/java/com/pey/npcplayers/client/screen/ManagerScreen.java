@@ -462,8 +462,8 @@ public final class ManagerScreen extends NpcScreen {
 					: null);
 		}
 		if (this.spawnButton != null) {
-			this.spawnButton.visible = !online;
-			this.despawnButton.visible = online;
+			this.spawnButton.setVisible(!online);
+			this.despawnButton.setVisible(online);
 		}
 	}
 
@@ -679,14 +679,14 @@ public final class ManagerScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		NpcListData data = ClientNpcState.list();
 		boolean hasData = data != null && !data.npcs().isEmpty();
 		UiLayout.Area area = hasData ? this.content(UiLayout.WIDE_WIDTH) : this.content(UiLayout.FORM_WIDTH);
 		if (hasData) {
 			UiDraw.panel(graphics, area.x(), this.top, this.listWidth, this.panelHeight);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		if (data == null || data.npcs().isEmpty()) {
 			this.drawHeader(graphics, this.title,
 					Component.translatable("npcplayers.screen.manager.empty_count"));
@@ -906,7 +906,7 @@ public final class ManagerScreen extends NpcScreen {
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+		public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 			int rowX = this.getX();
 			int rowY = this.getY();
 			int rowWidth = this.getWidth();

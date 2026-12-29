@@ -5,7 +5,6 @@ import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
@@ -41,7 +40,7 @@ public final class NpcInput {
 
 	public void look(float yaw, float pitch) {
 		this.npc.setYRot(yaw % 360.0F);
-		this.npc.setXRot(Mth.clamp(pitch, -90.0F, 90.0F));
+		this.npc.setXRot(Math.clamp(pitch, -90.0F, 90.0F));
 	}
 
 	public void lookAt(Vec3 position) {
@@ -49,8 +48,8 @@ public final class NpcInput {
 	}
 
 	public void setMovement(float forward, float strafe) {
-		this.forward = Mth.clamp(forward, -1.0F, 1.0F);
-		this.strafe = Mth.clamp(strafe, -1.0F, 1.0F);
+		this.forward = Math.clamp(forward, -1.0F, 1.0F);
+		this.strafe = Math.clamp(strafe, -1.0F, 1.0F);
 	}
 
 	public void setJumping(boolean jumping) {

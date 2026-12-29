@@ -195,8 +195,8 @@ public final class StepParamsScreen extends NpcScreen {
 			if (widget == null) {
 				continue;
 			}
-			widget.visible = FormParams.visible(this.action.fields(), field, values);
-			if (widget.visible) {
+			widget.setVisible(FormParams.visible(this.action.fields(), field, values));
+			if (widget.isVisible()) {
 				visible.add(field);
 			}
 		}
@@ -207,7 +207,7 @@ public final class StepParamsScreen extends NpcScreen {
 		this.errorWidth.clear();
 		boolean positionVisible = this.hasVisiblePositionFields(values);
 		if (this.positionButton != null) {
-			this.positionButton.visible = false;
+			this.positionButton.setVisible(false);
 		}
 
 		// Primero los campos fijos (selector incluido) y luego los que dependen de una opción:
@@ -301,7 +301,7 @@ public final class StepParamsScreen extends NpcScreen {
 			y += rowHeight + (rowHasError ? ERROR_LINE_HEIGHT : 0) + ROW_GAP;
 
 			if (xyzRow && positionVisible && this.positionButton != null) {
-				this.positionButton.visible = true;
+				this.positionButton.setVisible(true);
 				this.positionButton.setX(this.formX);
 				this.positionButton.setWidth(this.formWidth);
 				this.positionButton.setY(y);
@@ -435,10 +435,10 @@ public final class StepParamsScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		this.layout();
 		UiDraw.panel(graphics, this.formX, this.previewY, this.formWidth, PREVIEW_HEIGHT);
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		this.drawHeader(graphics, this.title, null);
 
 		Component previewText = this.preview == null
@@ -450,7 +450,7 @@ public final class StepParamsScreen extends NpcScreen {
 
 		for (ParamField field : this.fields.values()) {
 			AbstractWidget widget = this.widgets.get(field.key());
-			if (widget == null || !widget.visible) {
+			if (widget == null || !widget.isVisible()) {
 				continue;
 			}
 			Component label = this.paramLabel(field);

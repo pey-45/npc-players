@@ -37,6 +37,7 @@ import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ClientDebugInfo;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -159,7 +160,7 @@ public final class NpcManager {
 		this.server.getPlayerList().placeNewPlayer(
 				new NpcConnection(PacketFlow.SERVERBOUND),
 				npc,
-				new CommonListenerCookie(profile, 0, npc.clientInformation(), false)
+				new CommonListenerCookie(profile, 0, npc.clientInformation(), false, new ClientDebugInfo())
 		);
 
 		loadPlayerData(npc);

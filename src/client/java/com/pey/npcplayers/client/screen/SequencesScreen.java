@@ -181,10 +181,10 @@ public final class SequencesScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		UiLayout.Area area = this.content(UiLayout.LIST_WIDTH);
 		UiDraw.panel(graphics, area.x(), this.listY - 4, area.width(), this.listHeight + 8);
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		this.drawHeader(graphics, this.headerTitle(), null);
 		Component error = this.saves.errorWithName() != null ? this.saves.errorWithName() : this.generalError;
 		this.drawHeaderError(graphics, this.title, error, UiLayout.LIST_WIDTH);
@@ -378,7 +378,7 @@ public final class SequencesScreen extends NpcScreen {
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+		public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 			var font = SequencesScreen.this.font;
 			NpcSummary summary = SequencesScreen.this.summary();
 			int x = this.getX();
@@ -398,8 +398,8 @@ public final class SequencesScreen extends NpcScreen {
 					chosen ? UiColors.ROW_SELECTED_BORDER : UiColors.TEXT_SECONDARY);
 			Component name = Component.literal(this.sequence.name());
 			graphics.text(font, UiDraw.ellipsize(font, name, nameWidth), nameX, y + 6, UiColors.TEXT);
-			if (hovered && font.width(name) > nameWidth && mouseX < nameX + nameWidth) {
-				graphics.setTooltipForNextFrame(font, name, mouseX, mouseY);
+			if (hovered && font.width(name) > nameWidth && graphics.mouseX() < nameX + nameWidth) {
+				graphics.setTooltipForNextFrame(font, name, graphics.mouseX(), graphics.mouseY());
 			}
 
 			MutableComponent meta = Component.empty();
@@ -425,7 +425,7 @@ public final class SequencesScreen extends NpcScreen {
 				for (Button button : this.buttons) {
 					button.setX(bx);
 					button.setY(y + 2);
-					button.extractRenderState(graphics, mouseX, mouseY, a);
+					button.extractRenderState(graphics);
 					bx += ICON_SIZE + ICON_GAP;
 				}
 			}

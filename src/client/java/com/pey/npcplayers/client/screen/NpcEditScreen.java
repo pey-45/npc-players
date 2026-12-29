@@ -552,10 +552,10 @@ public final class NpcEditScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-		this.mouseX = mouseX;
-		this.mouseY = mouseY;
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
+		this.mouseX = graphics.mouseX();
+		this.mouseY = graphics.mouseY();
+		super.extractRenderState(graphics);
 
 		this.drawHeader(graphics, this.headerTitle(), null);
 		this.drawHeaderError(graphics, this.title, this.headerError(), UiLayout.FORM_WIDTH);

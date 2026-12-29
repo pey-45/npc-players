@@ -10,7 +10,7 @@ public record SavedPosition(double x, double y, double z, float yaw, float pitch
 
 	/** Inclinación dentro de -90..90. */
 	public static float normalizePitch(float pitch) {
-		return Mth.clamp(pitch, -90.0F, 90.0F);
+		return Math.clamp(pitch, -90.0F, 90.0F);
 	}
 
 	/** Posición actual de un jugador o comando: coordenadas truncadas a bloque entero y giro e inclinación saneados. */

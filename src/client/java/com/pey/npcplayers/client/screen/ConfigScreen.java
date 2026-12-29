@@ -178,10 +178,10 @@ public final class ConfigScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		UiLayout.Area area = this.content(UiLayout.FORM_WIDTH);
 		this.layout(area);
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		this.drawHeader(graphics, this.title, null);
 		this.drawHeaderError(graphics, this.title, this.generalError, UiLayout.FORM_WIDTH);
 
@@ -254,7 +254,7 @@ public final class ConfigScreen extends NpcScreen {
 		}
 
 		@Override
-		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+		protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
 			int size = this.getWidth();
 			int fill = this.active ? rgb(this.color) : 0xFF4A4F59;
 			graphics.fill(this.getX(), this.getY(), this.getX() + size, this.getY() + size, fill);

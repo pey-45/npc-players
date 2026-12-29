@@ -113,7 +113,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 		UiDraw.hint(this.timesBox, this.font, Component.translatable("npcplayers.screen.sequence.times"));
 		this.timesBox.setResponder(this::changeTimes);
 		this.addRenderableWidget(this.timesBox);
-		this.timesBox.visible = this.sequence.repeat() == RepeatMode.TIMES;
+		this.timesBox.setVisible(this.sequence.repeat() == RepeatMode.TIMES);
 
 		int noticeHeight = 0;
 		if (this.readOnly) {
@@ -174,7 +174,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 	private void changeRepeat(RepeatMode repeat) {
 		this.sequence = new Sequence(this.sequence.name(), repeat, this.sequence.times(), this.sequence.steps());
 		if (this.timesBox != null) {
-			this.timesBox.visible = repeat == RepeatMode.TIMES;
+			this.timesBox.setVisible(repeat == RepeatMode.TIMES);
 		}
 		this.flush();
 	}
@@ -240,7 +240,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 		}
 		if (this.timesBox != null) {
 			this.timesBox.setEditable(!this.readOnly);
-			this.timesBox.visible = this.sequence.repeat() == RepeatMode.TIMES;
+			this.timesBox.setVisible(this.sequence.repeat() == RepeatMode.TIMES);
 		}
 	}
 
@@ -380,16 +380,16 @@ public final class SequenceEditorScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		UiLayout.Area area = this.content(UiLayout.LIST_WIDTH);
 		UiDraw.panel(graphics, area.x(), this.listY - 4, area.width(), this.listHeight + 8);
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 
 		this.drawHeader(graphics, this.headerTitle(), null);
 		Component saveError = this.saves.error();
 		this.drawHeaderError(graphics, this.title, saveError != null ? saveError : this.generalError,
 				UiLayout.LIST_WIDTH);
-		if (this.timesBox != null && this.timesBox.visible && this.timesInvalid) {
+		if (this.timesBox != null && this.timesBox.isVisible() && this.timesInvalid) {
 			graphics.outline(this.timesBox.getX() - 1, this.timesBox.getY() - 1, this.timesBox.getWidth() + 2,
 					this.timesBox.getHeight() + 2, UiColors.ERROR_BORDER);
 			graphics.text(this.font, Component.translatable("npcplayers.screen.sequence.times_invalid"),
@@ -496,14 +496,14 @@ public final class SequenceEditorScreen extends NpcScreen {
 		}
 
 		@Override
-		public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-			super.extractWidgetRenderState(graphics, mouseX, mouseY, a);
+		public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+			super.extractWidgetRenderState(graphics);
 			if (this.dragFrom < 0 || !this.dragMoved || this.children().isEmpty()) {
 				return;
 			}
 			// Línea donde caerá el paso
 			List<StepEntry> entries = this.children();
-			int slot = this.dropSlot(mouseY);
+			int slot = this.dropSlot(graphics.mouseY());
 			// Justo encima o debajo del paso arrastrado no cambia nada: sin línea
 			if (slot == this.dragFrom || slot == this.dragFrom + 1) {
 				return;
@@ -639,7 +639,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 		}
 
 		@Override
-		public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float a) {
+		public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
 			var font = SequenceEditorScreen.this.font;
 			int x = this.getX();
 			int y = this.getY();
@@ -690,7 +690,7 @@ public final class SequenceEditorScreen extends NpcScreen {
 				for (Button button : this.buttons) {
 					button.setX(bx);
 					button.setY(by);
-					button.extractRenderState(graphics, mouseX, mouseY, a);
+					button.extractRenderState(graphics);
 					bx += ICON_SIZE + ICON_GAP;
 				}
 			} else if (status != null) {

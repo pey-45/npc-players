@@ -111,12 +111,12 @@ public final class SpawnDialogScreen extends NpcScreen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		if (this.full) {
 			UiDraw.notice(graphics, this.colX, this.noticeY, this.colWidth, this.noticeHeight,
 					UiColors.WARN_GLASS, UiColors.WARN_BORDER);
 		}
-		super.extractRenderState(graphics, mouseX, mouseY, a);
+		super.extractRenderState(graphics);
 		graphics.centeredText(this.font, UiDraw.ellipsize(this.font, this.title, this.colWidth), this.width / 2,
 				this.titleY, UiColors.TEXT);
 		Component question = UiDraw.ellipsize(this.font,

@@ -80,15 +80,15 @@ public final class NpcInventoryMenu extends AbstractContainerMenu {
 			});
 		}
 
-		this.addSlot(new NpcSlot(npcContainer, 40, 77, 62, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD));
+		this.addSlot(new NpcSlot(npcContainer, 40, 77, 62, Slot.Section.EQUIPMENT, InventoryMenu.EMPTY_ARMOR_SLOT_SHIELD));
 
 		for (int row = 0; row < 3; row++) {
 			for (int column = 0; column < 9; column++) {
-				this.addSlot(new NpcSlot(npcContainer, 9 + row * 9 + column, 8 + column * 18, 84 + row * 18, null));
+				this.addSlot(new NpcSlot(npcContainer, 9 + row * 9 + column, 8 + column * 18, 84 + row * 18, Slot.Section.CONTAINER, null));
 			}
 		}
 		for (int column = 0; column < 9; column++) {
-			this.addSlot(new NpcSlot(npcContainer, column, 8 + column * 18, 142, null));
+			this.addSlot(new NpcSlot(npcContainer, column, 8 + column * 18, 142, Slot.Section.CONTAINER, null));
 		}
 
 		if (!remote) {
@@ -225,8 +225,8 @@ public final class NpcInventoryMenu extends AbstractContainerMenu {
 	private final class NpcSlot extends Slot {
 		private final @Nullable Identifier emptyIcon;
 
-		private NpcSlot(Container container, int slot, int x, int y, @Nullable Identifier emptyIcon) {
-			super(container, slot, x, y);
+		private NpcSlot(Container container, int slot, int x, int y, Slot.Section section, @Nullable Identifier emptyIcon) {
+			super(container, slot, x, y, section);
 			this.emptyIcon = emptyIcon;
 		}
 

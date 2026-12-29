@@ -163,7 +163,11 @@ public class NpcCommandGameTest {
 		spawnWhenFree(helper, name, npc -> {
 			helper.assertFalse(Permissions.canUse(npc), "Un NPC nunca puede usar el mod");
 			helper.assertFalse(Permissions.isOp(npc), "Un NPC no debe ser operador");
-			manager(helper).despawn(name);
+			MinecraftServer server = helper.getLevel().getServer();
+			server.getCommands().performPrefixedCommand(npc.createCommandSourceStack(), "npc delete " + name);
+			helper.assertTrue(manager(helper).store().get(name) != null, "Un NPC no debe poder usar /npc");
+			server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "npc delete " + name);
+			helper.assertTrue(manager(helper).store().get(name) == null, "La consola debe poder usar /npc");
 			helper.succeed();
 		});
 	}

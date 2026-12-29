@@ -51,9 +51,9 @@ public abstract class NpcScreen extends Screen {
 
 	/** En partida se ve el mundo desenfocado y algo oscurecido; fuera de ella, el fondo vanilla. */
 	@Override
-	public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
+	public void extractBackground(GuiGraphicsExtractor graphics) {
 		if (this.minecraft.level == null) {
-			super.extractBackground(graphics, mouseX, mouseY, a);
+			super.extractBackground(graphics);
 			return;
 		}
 		this.extractBlurredBackground(graphics);

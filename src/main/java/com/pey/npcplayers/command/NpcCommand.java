@@ -4,8 +4,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.BoolArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -29,12 +27,19 @@ import com.pey.npcplayers.store.TemplateCodec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.BooleanArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -60,13 +65,13 @@ public final class NpcCommand {
 
 	private static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("npc")
-				.requires(NpcCommand::canUse)
+				.requires(playerRequirement(Permissions::canUse))
 				.then(Commands.literal("list").executes(NpcCommand::list))
 				.then(Commands.literal("info")
 						.then(npc(NameFilter.ALL).executes(ctx -> info(ctx, name(ctx)))))
 				.then(Commands.literal("create")
-						.then(Commands.argument("name", StringArgumentType.word())
-								.executes(ctx -> create(ctx, StringArgumentType.getString(ctx, "name")))))
+						.then(Commands.argument("name", StringArgument.word())
+								.executes(ctx -> create(ctx, StringArgument.getString(ctx, "name")))))
 				.then(Commands.literal("delete")
 						.then(npc(NameFilter.ALL).executes(ctx -> delete(ctx, name(ctx)))))
 				.then(Commands.literal("spawn")
@@ -94,9 +99,9 @@ public final class NpcCommand {
 						.then(npc(NameFilter.ALL).executes(ctx -> setpos(ctx, name(ctx)))))
 				.then(Commands.literal("rename")
 						.then(npc(NameFilter.ALL)
-								.then(Commands.argument("new_name", StringArgumentType.word())
+								.then(Commands.argument("new_name", StringArgument.word())
 										.executes(ctx -> rename(ctx, name(ctx),
-												StringArgumentType.getString(ctx, "new_name"))))))
+												StringArgument.getString(ctx, "new_name"))))))
 				.then(Commands.literal("repeat")
 						.then(npc(NameFilter.ALL)
 								.then(Commands.literal("once")
@@ -104,22 +109,22 @@ public final class NpcCommand {
 								.then(Commands.literal("forever")
 										.executes(ctx -> repeat(ctx, name(ctx), RepeatMode.FOREVER, 1)))
 								.then(Commands.literal("times")
-										.then(Commands.argument("times", IntegerArgumentType.integer(1))
+										.then(Commands.argument("times", IntegerArgument.integer(1))
 												.executes(ctx -> repeat(ctx, name(ctx), RepeatMode.TIMES,
-														IntegerArgumentType.getInteger(ctx, "times")))))))
+														IntegerArgument.getInteger(ctx, "times")))))))
 				.then(Commands.literal("sequence")
 						.then(Commands.literal("list")
 								.then(npc(NameFilter.ALL).executes(ctx -> sequenceList(ctx, name(ctx)))))
 						.then(Commands.literal("create")
 								.then(npc(NameFilter.ALL)
-										.then(Commands.argument(SEQUENCE_ARG, StringArgumentType.string())
+										.then(Commands.argument(SEQUENCE_ARG, StringArgument.string())
 												.executes(ctx -> sequenceOp(ctx, "create", "")))))
 						.then(Commands.literal("rename")
 								.then(npc(NameFilter.ALL)
 										.then(sequenceArg()
-												.then(Commands.argument("new_name", StringArgumentType.string())
+												.then(Commands.argument("new_name", StringArgument.string())
 														.executes(ctx -> sequenceOp(ctx, "rename",
-																StringArgumentType.getString(ctx, "new_name")))))))
+																StringArgument.getString(ctx, "new_name")))))))
 						.then(Commands.literal("delete")
 								.then(npc(NameFilter.ALL)
 										.then(sequenceArg()
@@ -133,85 +138,82 @@ public final class NpcCommand {
 								.then(npc(NameFilter.ALL).executes(ctx -> stepList(ctx, name(ctx)))))
 						.then(Commands.literal("add")
 								.then(npc(NameFilter.ALL)
-										.then(Commands.argument("json", StringArgumentType.greedyString())
+										.then(Commands.argument("json", StringArgument.greedyString())
 												.executes(ctx -> stepAdd(ctx, name(ctx),
-														StringArgumentType.getString(ctx, "json"))))))
+														StringArgument.getString(ctx, "json"))))))
 						.then(Commands.literal("remove")
 								.then(npc(NameFilter.ALL)
-										.then(Commands.argument("index", IntegerArgumentType.integer(1))
+										.then(Commands.argument("index", IntegerArgument.integer(1))
 												.executes(ctx -> stepRemove(ctx, name(ctx),
-														IntegerArgumentType.getInteger(ctx, "index"))))))
+														IntegerArgument.getInteger(ctx, "index"))))))
 						.then(Commands.literal("move")
 								.then(npc(NameFilter.ALL)
-										.then(Commands.argument("from", IntegerArgumentType.integer(1))
-												.then(Commands.argument("to", IntegerArgumentType.integer(1))
+										.then(Commands.argument("from", IntegerArgument.integer(1))
+												.then(Commands.argument("to", IntegerArgument.integer(1))
 														.executes(ctx -> stepMove(ctx, name(ctx),
-																IntegerArgumentType.getInteger(ctx, "from"),
-																IntegerArgumentType.getInteger(ctx, "to")))))))
+																IntegerArgument.getInteger(ctx, "from"),
+																IntegerArgument.getInteger(ctx, "to")))))))
 						.then(Commands.literal("clear")
 								.then(npc(NameFilter.ALL).executes(ctx -> stepClear(ctx, name(ctx))))))
 				.then(Commands.literal("export")
 						.then(npc(NameFilter.ALL).executes(ctx -> export(ctx, name(ctx)))))
 				.then(Commands.literal("import")
-						.then(Commands.argument("texto", StringArgumentType.greedyString())
+						.then(Commands.argument("texto", StringArgument.greedyString())
 								.executes(ctx -> importTemplate(ctx,
-										StringArgumentType.getString(ctx, "texto")))))
+										StringArgument.getString(ctx, "texto")))))
 				.then(Commands.literal("duplicate")
 						.then(npc(NameFilter.ALL)
-								.then(Commands.argument("new_name", StringArgumentType.word())
+								.then(Commands.argument("new_name", StringArgument.word())
 										.executes(ctx -> duplicate(ctx, name(ctx),
-												StringArgumentType.getString(ctx, "new_name"))))))
+												StringArgument.getString(ctx, "new_name"))))))
 				.then(Commands.literal("config")
-						.requires(NpcCommand::canConfigure)
+						.requires(playerRequirement(Permissions::isOp))
 						.executes(NpcCommand::config)
 						.then(Commands.literal("nonops")
-								.then(Commands.argument("value", BoolArgumentType.bool())
+								.then(Commands.argument("value", BooleanArgument.bool())
 										.executes(ctx -> configNonOps(ctx,
-												BoolArgumentType.getBool(ctx, "value")))))
+												BooleanArgument.getBool(ctx, "value")))))
 						.then(Commands.literal("prefix")
-								.then(Commands.argument("prefix", StringArgumentType.greedyString())
+								.then(Commands.argument("prefix", StringArgument.greedyString())
 										.executes(ctx -> configPrefix(ctx,
-												StringArgumentType.getString(ctx, "prefix")))))
+												StringArgument.getString(ctx, "prefix")))))
 						.then(Commands.literal("color")
-								.then(Commands.argument("color", StringArgumentType.word())
+								.then(Commands.argument("color", StringArgument.word())
 										.executes(ctx -> configColor(ctx,
-												StringArgumentType.getString(ctx, "color")))))));
+												StringArgument.getString(ctx, "color")))))));
 	}
 
 	private static RequiredArgumentBuilder<CommandSourceStack, String> npc(NameFilter filter) {
-		return Commands.argument(NPC_ARG, StringArgumentType.word()).suggests(suggestNames(filter));
+		return Commands.argument(NPC_ARG, StringArgument.word()).suggests(suggestNames(filter));
 	}
 
 	/** Nombre de secuencia del NPC ya escrito, con sugerencias entrecomilladas cuando hace falta. */
 	private static RequiredArgumentBuilder<CommandSourceStack, String> sequenceArg() {
-		return Commands.argument(SEQUENCE_ARG, StringArgumentType.string()).suggests((ctx, builder) -> {
-			NpcDefinition definition = manager(ctx.getSource()).store().get(name(ctx));
-			return SharedSuggestionProvider.suggest(definition == null ? Stream.<String>empty()
+		return Commands.argument(SEQUENCE_ARG, StringArgument.string()).suggests(SuggestionProviders.serverOnly((server, ctx, builder) -> {
+			NpcDefinition definition = NpcManager.get(server).store().get(StringArgument.getString(ctx, NPC_ARG));
+			return SuggestionContext.suggest(definition == null ? Stream.<String>empty()
 					: definition.sequences().stream().map(item -> StringArgumentType.escapeIfRequired(item.name())),
 					builder);
-		});
+		}));
 	}
 
 	private static String sequence(CommandContext<CommandSourceStack> ctx) {
-		return StringArgumentType.getString(ctx, SEQUENCE_ARG);
+		return StringArgument.getString(ctx, SEQUENCE_ARG);
 	}
 
 	private static String name(CommandContext<CommandSourceStack> ctx) {
-		return StringArgumentType.getString(ctx, NPC_ARG);
+		return StringArgument.getString(ctx, NPC_ARG);
 	}
 
 	private static NpcManager manager(CommandSourceStack source) {
 		return NpcManager.get(source.getServer());
 	}
 
-	private static boolean canUse(CommandSourceStack source) {
-		ServerPlayer player = source.getPlayer();
-		return player == null || Permissions.canUse(player);
-	}
-
-	private static boolean canConfigure(CommandSourceStack source) {
-		ServerPlayer player = source.getPlayer();
-		return player == null || Permissions.isOp(player);
+	/** La consola y los bloques de comandos pueden siempre; un jugador, según la regla. */
+	private static Predicate<CommandSourceStack> playerRequirement(Predicate<ServerPlayer> rule) {
+		return PermissionPredicates.custom(
+				context -> !(context.get(PermissionContext.ENTITY) instanceof ServerPlayer player) || rule.test(player),
+				false);
 	}
 
 	// --- Comandos de definición -------------------------------------------------
@@ -776,16 +778,16 @@ public final class NpcCommand {
 	}
 
 	private static SuggestionProvider<CommandSourceStack> suggestNames(NameFilter filter) {
-		return (ctx, builder) -> {
-			NpcManager manager = manager(ctx.getSource());
+		return SuggestionProviders.serverOnly((server, ctx, builder) -> {
+			NpcManager manager = NpcManager.get(server);
 			List<String> names = new ArrayList<>();
 			for (NpcDefinition definition : manager.store().all()) {
 				if (accepts(manager, definition, filter)) {
 					names.add(definition.name());
 				}
 			}
-			return SharedSuggestionProvider.suggest(names.stream(), builder);
-		};
+			return SuggestionContext.suggest(names.stream(), builder);
+		});
 	}
 
 	private static boolean accepts(NpcManager manager, NpcDefinition definition, NameFilter filter) {

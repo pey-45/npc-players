@@ -215,7 +215,7 @@ public class NpcActionVariantsGameTest {
 
 	private static double angleTo(Vec3 from, Vec3 target, Vec3 view) {
 		Vec3 direction = target.subtract(from).normalize();
-		return Math.toDegrees(Math.acos(Mth.clamp(view.dot(direction), -1.0, 1.0)));
+		return Math.toDegrees(Math.acos(Math.clamp(view.dot(direction), -1.0, 1.0)));
 	}
 
 	private static int itemCount(GameTestHelper helper, BlockPos relative, Item item) {
