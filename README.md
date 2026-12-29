@@ -1,6 +1,6 @@
 # NPC Players
 
-Mod de [Fabric](https://fabricmc.net/) para **Minecraft 26.4.1** que crea NPCs tratados por el servidor como jugadores
+Mod de [Fabric](https://fabricmc.net/) para **Minecraft 26.4 y 26.4.1** que crea NPCs tratados por el servidor como jugadores
 reales y que siguen secuencias de acciones configurables desde el juego.
 
 Un NPC ocupa un hueco de jugador, aparece en la lista (Tab), carga chunks, cuenta para dormir y suma estadísticas y
@@ -38,9 +38,9 @@ logros, igual que cualquier jugador en survival. Las únicas diferencias son que
 ## Requisitos
 
 Cada versión de Minecraft tiene su propia descarga en [Releases](https://github.com/pey-45/npc-players/releases) y su rama:
-`main` para la 26.4.1 y `26.3` para la 26.3.
+`main` para la 26.4 y la 26.4.1 y `26.3` para la 26.3.
 
-- Minecraft 26.4.1
+- Minecraft 26.4 o 26.4.1
 - Fabric Loader 0.20.1 o superior
 - [Fabric API](https://modrinth.com/mod/fabric-api)
 - Java 25
