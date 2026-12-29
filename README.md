@@ -37,6 +37,9 @@ logros, igual que cualquier jugador en survival. Las únicas diferencias son que
 
 ## Requisitos
 
+Cada versión de Minecraft tiene su propia descarga en [Releases](https://github.com/pey-45/npc-players/releases) y su rama:
+`main` para la 26.4.1 y `26.3` para la 26.3.
+
 - Minecraft 26.3
 - Fabric Loader 0.20.1 o superior
 - [Fabric API](https://modrinth.com/mod/fabric-api)
@@ -75,7 +78,7 @@ Gradle necesita un JDK 25. Si no es el de `JAVA_HOME`, indícalo con `org.gradle
 
 ## Estado
 
-Versión **0.1.0**, en desarrollo. Funciona todo lo anterior. Falta grabar acciones del jugador como secuencia.
+Versión **1.0.0**. Funciona todo lo anterior. Falta grabar acciones del jugador como secuencia.
 
 La documentación de diseño está en [`docs/`](docs): requisitos ([`REQUISITOS.md`](docs/REQUISITOS.md)), plan y
 arquitectura ([`PLAN.md`](docs/PLAN.md)), pantallas ([`PANTALLAS.md`](docs/PANTALLAS.md)) y cobertura de pruebas

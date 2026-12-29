@@ -164,6 +164,8 @@
   "npcplayers.npc.disconnected": "El NPC se ha desconectado.",
   "npcplayers.inventory.title": "Inventario de %s",
   "npcplayers.error.no_permission": "No tienes permiso para gestionar NPCs.",
+  "npcplayers.error.server_version": "El servidor no tiene NPC Players o usa una versión anterior. Instala en el servidor la misma versión que en tu juego y reinícialo.",
+  "npcplayers.error.client_version": "Tu versión de NPC Players no coincide con la del servidor. Actualiza el mod en tu juego.",
   "npcplayers.error.npc_offline": "El NPC no está conectado.",
   "npcplayers.error.control": "La operación de control no es válida.",
   "npcplayers.error.npc_not_found": "Ese NPC no existe.",

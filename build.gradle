@@ -2,6 +2,8 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
 }
 
+version = "${project.version}+${project.minecraft_version}"
+
 loom {
 	splitEnvironmentSourceSets()
 

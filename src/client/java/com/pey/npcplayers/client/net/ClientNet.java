@@ -31,6 +31,7 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import org.jspecify.annotations.Nullable;
 
 /** Receptores S2C y envíos tipados C2S. */
@@ -77,8 +78,16 @@ public final class ClientNet {
 
 	// --- Envíos C2S -------------------------------------------------------------
 
+	/** Con un servidor sin el mod o con una versión anterior solo avisa: sus paquetes cortarían la conexión. */
 	public static String openManager() {
 		String requestId = requestId();
+		if (!ClientPlayNetworking.canSend(RequestSequenceC2S.TYPE)) {
+			Minecraft minecraft = Minecraft.getInstance();
+			if (minecraft.player != null) {
+				minecraft.player.sendSystemMessage(Component.translatable("npcplayers.error.server_version"));
+			}
+			return requestId;
+		}
 		ClientPlayNetworking.send(new OpenManagerC2S(requestId));
 		return requestId;
 	}

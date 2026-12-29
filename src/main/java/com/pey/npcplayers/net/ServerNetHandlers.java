@@ -26,6 +26,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -183,6 +184,12 @@ public final class ServerNetHandlers {
 	// --- C2S --------------------------------------------------------------------
 
 	private static void openManager(ServerPlayer player) {
+		// Un cliente con una versión anterior no entiende los paquetes actuales y perdería la conexión
+		if (!ServerPlayNetworking.canSend(player, SequenceS2C.TYPE)) {
+			player.sendSystemMessage(Component.translatableWithFallback("npcplayers.error.client_version",
+					"Tu versión de NPC Players no coincide con la del servidor. Actualiza el mod en tu juego."));
+			return;
+		}
 		ManagerViewers viewers = ManagerViewers.get(player.level().getServer());
 		if (Permissions.canUse(player)) {
 			viewers.open(player);
